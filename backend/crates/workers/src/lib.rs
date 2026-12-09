@@ -4,7 +4,7 @@
 //! ```text
 //!  dock ──POST──▶ api /v1/ingest ──▶ telemetry.{reading,sweep,event}.<dev>   (stream TELEMETRY)
 //!                                       │
-//!                         writer ◀──────┘  writes raw rows to ScyllaDB
+//!                         writer ◀──────┘  writes raw rows to Cassandra
 //!                            │  nexify.written.<dev>                         (stream NEXIFY)
 //!                         rollup ◀──┘     15-min river, hourly loss, device state
 //!                            │  nexify.state.<dev>  ──▶ api SSE /v1/stream

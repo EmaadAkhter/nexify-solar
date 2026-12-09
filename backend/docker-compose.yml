@@ -1,11 +1,14 @@
-# Phase 1 backend in one file: ScyllaDB (single node), NATS JetStream, Nexify API.
+# Backend in one file: Apache Cassandra 5.0 (single node), NATS JetStream, Nexify API.
 #   docker compose up -d        then   curl localhost:8080/v1/health
 services:
-  scylla:
-    image: scylladb/scylla:2025.1
-    command: --smp 1 --memory 1G --overprovisioned 1 --developer-mode 1
+  cassandra:
+    image: cassandra:5.0
+    environment:
+      MAX_HEAP_SIZE: 1G          # give the container 2-4 GB of RAM
+      HEAP_NEWSIZE: 200M
+      CASSANDRA_CLUSTER_NAME: nexify
     ports: ["9042:9042"]
-    volumes: [scylla:/var/lib/scylla]
+    volumes: [cassandra:/var/lib/cassandra]
     healthcheck:
       test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces' || exit 1"]
       interval: 10s
@@ -20,7 +23,7 @@ services:
   api:
     build: .
     environment:
-      SCYLLA_NODES: scylla:9042
+      CASSANDRA_NODES: cassandra:9042
       NATS_URL: nats://nats:4222
       BIND: 0.0.0.0:8080
       RUST_LOG: info,nexify=debug
@@ -36,9 +39,9 @@ services:
       TZ_OFFSET_MIN: "330"
     ports: ["8080:8080"]
     depends_on:
-      scylla: { condition: service_healthy }
+      cassandra: { condition: service_healthy }
       nats: { condition: service_started }
 
 volumes:
-  scylla:
+  cassandra:
   nats:

@@ -1,4 +1,4 @@
-//! ScyllaDB access. One prepared statement per query, one table per query
+//! Cassandra access. One prepared statement per query, one table per query
 //! shape (see `migrations/001_init.cql`). All writes are idempotent upserts,
 //! so the workers can safely re-process a JetStream message.
 
@@ -62,7 +62,7 @@ pub(crate) struct Prepared {
 }
 
 impl Store {
-    /// Connect, retrying while the cluster boots (Scylla takes ~30 s cold).
+    /// Connect, retrying while the cluster boots (Cassandra takes about a minute cold).
     pub async fn connect(nodes: &[String], migrations_dir: Option<&str>) -> Result<Self> {
         let mut last = None;
         let mut session = None;
@@ -81,7 +81,7 @@ impl Store {
         }
         let s = match session {
             Some(s) => s,
-            None => return Err(last.expect("set on failure")).context("connecting to ScyllaDB"),
+            None => return Err(last.expect("set on failure")).context("connecting to Cassandra"),
         };
         if let Some(dir) = migrations_dir {
             migrate(&s, dir).await?;

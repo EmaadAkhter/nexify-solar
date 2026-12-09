@@ -1,11 +1,11 @@
-//! Runs against a real ScyllaDB when NEXIFY_TEST_SCYLLA is set, e.g.
-//!   docker compose up -d scylla
-//!   NEXIFY_TEST_SCYLLA=127.0.0.1:9042 cargo test -p store --test live
+//! Runs against a real Cassandra when NEXIFY_TEST_CASSANDRA is set, e.g.
+//!   docker compose up -d cassandra
+//!   NEXIFY_TEST_CASSANDRA=127.0.0.1:9042 cargo test -p store --test live
 
 use store::*;
 
 async fn store() -> Option<Store> {
-    let node = std::env::var("NEXIFY_TEST_SCYLLA").ok()?;
+    let node = std::env::var("NEXIFY_TEST_CASSANDRA").ok()?;
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../migrations");
     Some(Store::connect(&[node], Some(dir)).await.expect("connect"))
 }

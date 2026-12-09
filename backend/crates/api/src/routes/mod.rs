@@ -33,12 +33,12 @@ pub fn router(app: AppState) -> Router {
 }
 
 async fn health(State(app): State<AppState>) -> Json<serde_json::Value> {
-    let scylla = app.store().ping().await.is_ok();
+    let db = app.store().ping().await.is_ok();
     let nats = matches!(
         app.ctx.bus.client.connection_state(),
         async_nats::connection::State::Connected
     );
     Json(
-        serde_json::json!({ "ok": scylla && nats, "scylla": scylla, "nats": nats, "version": env!("CARGO_PKG_VERSION") }),
+        serde_json::json!({ "ok": db && nats, "db": db, "nats": nats, "version": env!("CARGO_PKG_VERSION") }),
     )
 }

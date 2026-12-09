@@ -2,7 +2,7 @@
 //!
 //!   ROLE=all (default) | api | workers
 //!
-//! Environment: SCYLLA_NODES, NATS_URL, BIND, DEVICE_MASTER_KEY,
+//! Environment: CASSANDRA_NODES, NATS_URL, BIND, DEVICE_MASTER_KEY,
 //! PROVISION_TOKEN, CONSOLE_TOKEN + CONSOLE_ORG (bootstrap token),
 //! CONSOLE_URL (for claim QR links), TZ_OFFSET_MIN, MIGRATIONS_DIR.
 
@@ -39,7 +39,7 @@ async fn main() -> Result<()> {
 
     let store = store::Store::connect(&nodes, migrations.as_deref()).await?;
     let bus = workers::bus::Bus::connect(&env("NATS_URL", "nats://127.0.0.1:4222")).await?;
-    tracing::info!("connected to ScyllaDB and NATS");
+    tracing::info!("connected to Cassandra and NATS");
 
     let ctx = workers::Ctx {
         store: store.clone(),

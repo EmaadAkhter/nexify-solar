@@ -1,13 +1,11 @@
--- Nexify ScyllaDB schema. One table per query; time-series tables use
+-- Nexify schema for Apache Cassandra 5.0 (plain CQL). One table per query; time-series tables use
 -- Time-Window Compaction and a default TTL so partitions stay bounded.
 -- Applied automatically by the API on start (store::migrate), or by hand:
 --   cqlsh -f migrations/001_init.cql
 
 CREATE KEYSPACE IF NOT EXISTS nexify
-  WITH replication = {'class': 'NetworkTopologyStrategy', 'replication_factor': 1}
-  -- Claiming a device uses lightweight transactions, which ScyllaDB 2025.x
-  -- does not support on tablet keyspaces yet.
-  AND tablets = {'enabled': false};
+  WITH replication = {'class': 'NetworkTopologyStrategy', 'replication_factor': 1};
+-- Production: replication_factor 3 across three nodes.
 
 -- ---------- Organisations, sites, devices ------------------------------------
 CREATE TABLE IF NOT EXISTS nexify.orgs (

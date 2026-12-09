@@ -1,7 +1,7 @@
 //! Rollup: keeps the read-side tables the console needs fresh.
 //!
 //! For every hour that received new readings it re-reads that hour from
-//! ScyllaDB and rewrites its four 15-minute loss-river buckets, its sun-clock
+//! Cassandra and rewrites its four 15-minute loss-river buckets, its sun-clock
 //! cell and the device's latest state. Recomputing from the raw rows (rather
 //! than adding increments) makes it idempotent: redelivery or a restart can
 //! never double-count. Messages are acked only after their flush succeeds.

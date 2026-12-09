@@ -43,7 +43,7 @@ impl Bus {
                     name: name.to_owned(),
                     subjects: vec![subject.to_owned()],
                     storage: stream::StorageType::File,
-                    // Seven days to replay if ScyllaDB is down for a while.
+                    // Seven days to replay if Cassandra is down for a while.
                     max_age: Duration::from_secs(7 * 86400),
                     // Docks re-send a batch when the HTTP reply is lost; JetStream
                     // drops the copy if it arrives within this window.

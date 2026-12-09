@@ -1,5 +1,5 @@
 //! POST /v1/ingest: the dock uploads a batch here. We authenticate, split
-//! the batch into items and put each on JetStream. Nothing touches ScyllaDB
+//! the batch into items and put each on JetStream. Nothing touches Cassandra
 //! on this path, so a slow database never makes the dock retry.
 
 use crate::error::{ApiError, ApiResult};

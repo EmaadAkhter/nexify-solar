@@ -1,12 +1,12 @@
 # Backend: Rust API and event workers
 
 One binary (`crates/api`) serves HTTP and runs three event workers. Devices write to NATS
-JetStream through the API; workers turn that stream into query-shaped ScyllaDB tables.
+JetStream through the API; workers turn that stream into query-shaped Cassandra tables.
 
 ```
 crates/domain    wire format (same JSON keys as the firmware), NATS subjects, HMAC auth,
                  claim codes, loss attribution. No I/O, unit-tested.
-crates/store     ScyllaDB: one prepared statement per query, idempotent upserts.
+crates/store     Cassandra: one prepared statement per query, idempotent upserts.
 crates/workers   writer, rollup, cases: durable JetStream consumers.
 crates/api       axum HTTP API, auth, SSE. Starts the workers too (ROLE=all).
 migrations/      CQL, applied on every start (IF NOT EXISTS).
@@ -17,7 +17,7 @@ scripts/         provision.py (flash-time), sim_dock.py (end-to-end test).
 
 ```
 cd backend
-docker compose up -d          # ScyllaDB, NATS, API on :8080 (first start takes ~1 min)
+docker compose up -d          # Cassandra, NATS, API on :8080 (first start takes ~1 min)
 curl localhost:8080/v1/health
 python3 scripts/sim_dock.py --provision-token change-me-provision-token --console-token change-me-console-token
 ```
@@ -33,7 +33,7 @@ For development without Docker for the API: start `scylla` and `nats` from the c
 
 | Variable | Meaning |
 |---|---|
-| `SCYLLA_NODES` | `host:9042[,host:9042]` |
+| `CASSANDRA_NODES` | `host:9042[,host:9042]` |
 | `NATS_URL` | `nats://host:4222` (JetStream enabled) |
 | `BIND` | listen address, default `0.0.0.0:8080` |
 | `DEVICE_MASTER_KEY` | every device key is derived from it. Long, random, never changes. **Required** |
@@ -48,7 +48,7 @@ For development without Docker for the API: start `scylla` and `nats` from the c
 1. `POST /v1/ingest` checks `x-sig = HMAC-SHA256(key, "<x-ts>.<body>")` (5-minute window; v1
    `x-device-key` still accepted), splits the batch and publishes each item to
    `telemetry.{reading,sweep,event}.<device>` with a `Nats-Msg-Id`, so a re-sent batch is
-   dropped by JetStream. The request never waits on ScyllaDB.
+   dropped by JetStream. The request never waits on Cassandra.
 2. **writer** stores raw rows (`readings_by_device_day`, `sweeps_by_device_month`,
    `events_by_device_month`, `attachments_by_dock` from `inventory` events) and publishes
    `nexify.written.<device>`.
@@ -60,13 +60,13 @@ For development without Docker for the API: start `scylla` and `nats` from the c
    into case files per site.
 
 Time-series tables use Time-Window Compaction with TTLs (raw readings 180 days, rollups 2 years).
-The keyspace turns tablets off because claiming uses a lightweight transaction.
+Claiming uses a lightweight transaction (Paxos), so two people typing the same code cannot both win.
 
 ## API
 
 | Method and path | Who | What |
 |---|---|---|
-| `GET /v1/health` | anyone | ScyllaDB and NATS reachable |
+| `GET /v1/health` | anyone | Cassandra and NATS reachable |
 | `POST /v1/provision` | bench, `PROVISION_TOKEN` | register a device, returns its key once |
 | `POST /v1/ingest` | device, signed | upload batch |
 | `POST /v1/device/claim-code` | device, signed | 8-character code for the console, 15 min |
@@ -91,6 +91,6 @@ console: /console/add?code=… ──POST /v1/claim──▶ device bound to org
 
 ```
 cargo test                                          # unit tests (domain, store, workers)
-NEXIFY_TEST_SCYLLA=127.0.0.1:9042 cargo test -p store --test live   # against a real ScyllaDB
+NEXIFY_TEST_CASSANDRA=127.0.0.1:9042 cargo test -p store --test live   # against a real Cassandra
 python3 scripts/sim_dock.py                         # whole pipeline against a running stack
 ```

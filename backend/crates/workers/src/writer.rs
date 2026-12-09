@@ -1,4 +1,4 @@
-//! Writer: raw telemetry → ScyllaDB. Then tells the rollup worker which
+//! Writer: raw telemetry → Cassandra. Then tells the rollup worker which
 //! device and times changed.
 
 use crate::Ctx;
