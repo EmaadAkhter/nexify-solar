@@ -6,10 +6,12 @@ Fusion keeps a tessellated copy of the design for its own viewport inside the
 scene graph and stream_mesh_000 holds the raw vertex and index buffers. This
 script reads those two files, so it needs no Fusion licence or export step.
 
-  python3 -I scripts/fusion/f3d_to_glb.py path/to/SolarRobot_assembly.f3d out.glb out.json
+  pip install numpy zstandard
+  python3 -I scripts/fusion/f3d_to_glb.py path/to/SolarRobot_assembly.f3d public/media/robot.glb.gz facts.json
 
-Then scripts/fusion/build.mjs welds, simplifies, quantizes and gzips the
-result into public/media/robot.glb.gz.
+It welds and quantizes the meshes (KHR_mesh_quantization) and gzips the GLB.
+facts.json holds the measurements model.tsx uses (glass position, carriage
+travel); copy them over if the design changes.
 
 What is kept: the panel, frame and legs, rails, the brush carriage, the
 reference cell plate and the dock. Dropped: the floor slab, the wall and its
