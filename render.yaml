@@ -13,6 +13,9 @@ services:
     dockerContext: .
     healthCheckPath: /v1/health
     envVars:
+      # PORT tells Render which port is the web server, so it stops probing NATS on 4222.
+      - key: PORT
+        value: "10000"
       - key: BIND
         value: 0.0.0.0:10000
       - key: NATS_DIR
