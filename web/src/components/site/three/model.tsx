@@ -1,61 +1,65 @@
 "use client";
-// The Nexify dock, built from code (no model file): one row of panels on a
-// tilted frame, two rails, the brush carriage, and the dock at the end with
-// its sensor head and the clean/twin reference cells. Shared by the home hero
-// and the product viewer. Everything animatable is driven by a `State` ref,
-// so the scene never re-renders React to move.
+// The Nexify robot, from the team's Fusion 360 assembly (SolarRobot_assembly.f3d):
+// the panel on its frame, the two rails, the brush carriage, the reference cell
+// plate (clean cell + twin cell) and the dock the carriage parks in.
+// scripts/fusion/f3d_to_glb.py turns the .f3d into public/media/robot.glb.gz.
+// Shared by the home hero and the product viewer. Everything animatable is
+// driven by a `State` ref, so the scene never re-renders React to move.
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef, type MutableRefObject } from "react";
+import { use, useMemo, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
-export const PANELS = 4;
-export const PW = 1.0;     // panel width along the row (m)
-export const PH = 1.7;     // panel height up the slope (m)
-export const GAP = 0.03;
-export const TILT = (19 * Math.PI) / 180;
-export const ROW = PANELS * (PW + GAP) - GAP;
-export const X0 = -ROW / 2;            // left end of the row
-export const X1 = ROW / 2;             // right end, the dock side
-export const PARK = X1 + 0.22;         // carriage parking spot on the dock
-export const STRIPS = 10;              // dust strips per panel
+export const MODEL_URL = "/media/robot.glb.gz";
+
+// Measured from the model (scripts/fusion/f3d_to_glb.py prints these), in model metres.
+const GLASS = { x: -0.26, y: 0.5031, z: -0.0091, w: 0.996, h: 0.666 }; // top of the panel glass
+const SLOPE = Math.asin(0.309);   // panel tilt, 18°
+const NORMAL = new THREE.Vector3(0, Math.cos(SLOPE), Math.sin(SLOPE));
+export const CARRIAGE_X = -0.26;  // where the carriage sits in the CAD
+export const PARK = 0.65;         // carriage inside the dock
+export const END = -0.74;         // far end of the rails
+export const STRIPS = 10;         // dust strips across the panel
+
+/** The model is a 1.7 m bench rig; the scenes show it at this scale. */
+export const SCALE = 2.4;
+export const GROUND = -0.75;
 
 export type State = {
-  dust: number;        // 0..1 dust on the panels
-  carriage: number;    // carriage x in metres
+  dust: number;        // 0..1 dust on the panel
+  carriage: number;    // carriage x in model metres
   brushOn: boolean;
   explode: number;     // 0..1 parts pulled apart (product viewer)
   twinDim: number;     // 0..1 how dim the twin cell is
 };
-export const initialState = (): State => ({ dust: 0.55, carriage: 0.15, brushOn: false, explode: 0, twinDim: 0.6 });
+export const initialState = (): State => ({ dust: 0.55, carriage: CARRIAGE_X, brushOn: false, explode: 0, twinDim: 0.6 });
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-export function useCellTexture() {
-  return useMemo(() => {
-    const c = document.createElement("canvas");
-    c.width = 256; c.height = 432;
-    const g = c.getContext("2d")!;
-    g.fillStyle = "#c9d1df"; g.fillRect(0, 0, 256, 432);
-    const cols = 6, rows = 10, cw = 256 / cols, ch = 432 / rows;
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const px = x * cw + 1.5, py = y * ch + 1.5, w = cw - 3, h = ch - 3;
-      const grad = g.createLinearGradient(px, py, px + w, py + h);
-      grad.addColorStop(0, "#1d3a88"); grad.addColorStop(1, "#11275f");
-      g.fillStyle = grad;
-      // pseudo-square mono cell with clipped corners
-      const k = 4;
-      g.beginPath();
-      g.moveTo(px + k, py); g.lineTo(px + w - k, py); g.lineTo(px + w, py + k); g.lineTo(px + w, py + h - k);
-      g.lineTo(px + w - k, py + h); g.lineTo(px + k, py + h); g.lineTo(px, py + h - k); g.lineTo(px, py + k); g.closePath();
-      g.fill();
-      g.fillStyle = "rgba(205,214,232,0.5)";
-      for (let b = 1; b <= 3; b++) g.fillRect(px, py + (b * h) / 4, w, 1);
+// One fetch per page. The file is gzipped by the build script and unpacked
+// here with the browser's own DecompressionStream (no WebAssembly decoder, so
+// the CSP needs nothing extra).
+let pending: Promise<THREE.Group> | null = null;
+export function loadRobot(): Promise<THREE.Group> {
+  pending ??= (async () => {
+    const res = await fetch(MODEL_URL);
+    if (!res.ok) throw new Error(`model ${res.status}`);
+    let buf = await res.arrayBuffer();
+    // If a host already undid the gzip (Content-Encoding), the bytes are the GLB itself.
+    const head = new Uint8Array(buf, 0, 2);
+    if (head[0] === 0x1f && head[1] === 0x8b) {
+      buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     }
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
-  }, []);
+    const gltf = await new GLTFLoader().parseAsync(buf, "");
+    const root = gltf.scene;
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; }
+    });
+    return root;
+  })();
+  pending.catch(() => { pending = null; });
+  return pending;
 }
 
 /** Speckled dust: warm grains with alpha, tiled across the glass. */
@@ -74,7 +78,7 @@ export function useDustTexture() {
     }
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(1, 1.6);
+    t.repeat.set(0.4, 0.7);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }, []);
@@ -82,161 +86,93 @@ export function useDustTexture() {
 
 type S = MutableRefObject<State>;
 
-function Panel({ index, state, cellTex, dustTex }: { index: number; state: S; cellTex: THREE.Texture; dustTex: THREE.Texture }) {
-  const x = X0 + PW / 2 + index * (PW + GAP);
+/** Dust strips on the glass. A strip the carriage has passed is clean. */
+function Dust({ state }: { state: S }) {
+  const tex = useDustTexture();
   const mats = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
-  const stripW = PW / STRIPS;
+  const sw = GLASS.w / STRIPS;
   useFrame(() => {
     const st = state.current;
     for (let k = 0; k < STRIPS; k++) {
       const m = mats.current[k];
       if (!m) continue;
-      const sx = x - PW / 2 + (k + 0.5) * stripW;
-      // Strips the carriage has already passed (to its right) are clean.
-      const cleaned = sx > st.carriage ? 1 : 0;
-      m.opacity = 0.85 * st.dust * (1 - cleaned * (st.brushOn || st.carriage < PARK - 0.05 ? 1 : 0));
+      const sx = GLASS.x - GLASS.w / 2 + (k + 0.5) * sw;
+      // The carriage runs from the dock (right) outwards: strips to its right are done.
+      const cleaned = st.brushOn && sx > st.carriage ? 1 : 0;
+      m.opacity = 0.85 * st.dust * (1 - cleaned);
     }
   });
   return (
-    <group position={[x, 0, 0]}>
-      <mesh castShadow receiveShadow>
-        <boxGeometry args={[PW, 0.035, PH]} />
-        <meshStandardMaterial attach="material-0" color="#b9c2d2" metalness={0.8} roughness={0.35} />
-        <meshStandardMaterial attach="material-1" color="#b9c2d2" metalness={0.8} roughness={0.35} />
-        <meshPhysicalMaterial attach="material-2" map={cellTex} roughness={0.18} metalness={0.2} clearcoat={1} clearcoatRoughness={0.08} />
-        <meshStandardMaterial attach="material-3" color="#2b2f38" />
-        <meshStandardMaterial attach="material-4" color="#b9c2d2" metalness={0.8} roughness={0.35} />
-        <meshStandardMaterial attach="material-5" color="#b9c2d2" metalness={0.8} roughness={0.35} />
-      </mesh>
+    <group position={[GLASS.x, GLASS.y + 0.002, GLASS.z]} rotation={[SLOPE, 0, 0]}>
       {Array.from({ length: STRIPS }, (_, k) => (
-        <mesh key={k} position={[-PW / 2 + (k + 0.5) * stripW, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[stripW, PH * 0.98]} />
-          <meshBasicMaterial ref={(m) => { mats.current[k] = m; }} map={dustTex} transparent opacity={0} depthWrite={false} />
+        <mesh key={k} position={[-GLASS.w / 2 + (k + 0.5) * sw, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[sw, GLASS.h * 0.98]} />
+          <meshBasicMaterial ref={(m) => { mats.current[k] = m; }} map={tex} transparent opacity={0} depthWrite={false} />
         </mesh>
       ))}
     </group>
   );
 }
 
-const aluminium = { color: "#c3cad6", metalness: 0.85, roughness: 0.32 } as const;
+type Parts = {
+  root: THREE.Group;
+  carriage: THREE.Object3D; cover: THREE.Object3D; drive: THREE.Object3D;
+  brush: THREE.Object3D; brushBase: THREE.Quaternion;
+  dockCover: THREE.Object3D; refplate: THREE.Object3D[];
+  twin: THREE.MeshStandardMaterial | null; clean: THREE.MeshStandardMaterial | null;
+};
 
-function Rails({ state }: { state: S }) {
-  const top = useRef<THREE.Group>(null);
-  const bottom = useRef<THREE.Group>(null);
-  useFrame(() => {
-    const e = state.current.explode;
-    if (top.current) top.current.position.z = -PH / 2 - 0.06 - e * 0.35;
-    if (bottom.current) bottom.current.position.z = PH / 2 + 0.06 + e * 0.35;
-  });
-  const len = ROW + 0.7;
-  return (
-    <>
-      {[top, bottom].map((r, i) => (
-        <group key={i} ref={r} position={[0.25, 0.02, 0]}>
-          <mesh castShadow receiveShadow><boxGeometry args={[len, 0.06, 0.05]} /><meshStandardMaterial {...aluminium} /></mesh>
-          <mesh position={[0, 0.035, 0]}><boxGeometry args={[len, 0.008, 0.02]} /><meshStandardMaterial color="#8b94a6" metalness={0.6} roughness={0.5} /></mesh>
-        </group>
-      ))}
-    </>
-  );
+function useParts(source: THREE.Group): Parts {
+  return useMemo(() => {
+    const root = source.clone(true);
+    const get = (n: string) => root.getObjectByName(n) ?? new THREE.Object3D();
+    const cellMat = (n: string) => {
+      const mesh = root.getObjectByName(n + "_mesh") as THREE.Mesh | undefined;
+      if (!mesh) return null;
+      const m = (mesh.material as THREE.MeshStandardMaterial).clone();
+      m.emissive = new THREE.Color("#f5b83a");
+      mesh.material = m;
+      return m;
+    };
+    const brush = get("brush");
+    // Cells and their plate rise together when pulled apart; remember where they started.
+    const refplate = ["refplate", "cell_twin", "cell_clean"].map(get);
+    for (const o of [...refplate, get("carriage_cover"), get("carriage_drive"), get("dock_cover")]) o.userData.base = o.position.clone();
+    return {
+      root, carriage: get("carriage"), cover: get("carriage_cover"), drive: get("carriage_drive"),
+      brush, brushBase: brush.quaternion.clone(), dockCover: get("dock_cover"), refplate,
+      twin: cellMat("cell_twin"), clean: cellMat("cell_clean"),
+    };
+  }, [source]);
 }
 
-function Carriage({ state }: { state: S }) {
-  const ref = useRef<THREE.Group>(null);
-  const brush = useRef<THREE.Mesh>(null);
-  const brushG = useRef<THREE.Group>(null);
-  const cover = useRef<THREE.Mesh>(null);
-  useFrame((_, dt) => {
-    const st = state.current;
-    if (ref.current) ref.current.position.x = st.carriage;
-    if (cover.current) cover.current.position.y = 0.16 + st.explode * 0.45;
-    if (brushG.current) brushG.current.position.y = 0.06 + st.explode * 0.12;
-    if (brush.current && st.brushOn) brush.current.rotation.y += Math.min(dt, 0.05) * 16;
-  });
-  const span = PH + 0.3;
-  return (
-    <group ref={ref} position={[PARK, 0.0, 0]}>
-      <mesh ref={cover} castShadow position={[0, 0.16, 0]}>
-        <boxGeometry args={[0.2, 0.1, span]} />
-        <meshStandardMaterial color="#f2a900" roughness={0.42} metalness={0.05} />
-      </mesh>
-      <group ref={brushG} position={[0, 0.06, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <mesh ref={brush}>
-          <cylinderGeometry args={[0.055, 0.055, span - 0.12, 14]} />
-          <meshStandardMaterial color="#e7ebf3" roughness={0.95} />
-        </mesh>
-      </group>
-      {[-1, 1].map((s) => (
-        <mesh key={s} castShadow position={[0, 0.08, s * (span / 2 - 0.02)]}>
-          <boxGeometry args={[0.24, 0.14, 0.09]} />
-          <meshStandardMaterial color="#1b2233" roughness={0.6} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-/** Dock at the dock end: sensor head with the clean + twin cells, controller box below. */
-function Dock({ state }: { state: S }) {
-  const head = useRef<THREE.Group>(null);
-  const twin = useRef<THREE.MeshStandardMaterial>(null);
-  const box = useRef<THREE.Group>(null);
-  useFrame(() => {
-    const st = state.current;
-    if (head.current) head.current.position.y = 0.09 + st.explode * 0.55;
-    if (box.current) box.current.position.x = X1 + 0.62 + st.explode * 0.5;
-    if (twin.current) twin.current.emissiveIntensity = 0.75 * (1 - clamp01(st.twinDim));
-  });
-  return (
-    <>
-      <group ref={head} position={[X1 + 0.62, 0.09, -0.35]}>
-        <mesh castShadow><boxGeometry args={[0.46, 0.12, 0.62]} /><meshStandardMaterial color="#27459a" roughness={0.5} /></mesh>
-        {/* clean cell and twin cell, side by side at panel tilt */}
-        <mesh position={[0, 0.065, -0.15]}><boxGeometry args={[0.32, 0.012, 0.24]} />
-          <meshStandardMaterial color="#1d3a88" emissive="#f5b83a" emissiveIntensity={0.75} roughness={0.2} /></mesh>
-        <mesh position={[0, 0.065, 0.15]}><boxGeometry args={[0.32, 0.012, 0.24]} />
-          <meshStandardMaterial ref={twin} color="#1d3a88" emissive="#f5b83a" emissiveIntensity={0.3} roughness={0.2} /></mesh>
-        <mesh position={[0.2, 0.08, 0]}><sphereGeometry args={[0.018, 10, 10]} /><meshBasicMaterial color="#5cf0a8" /></mesh>
-      </group>
-      <group ref={box} position={[X1 + 0.62, -0.32, 0.45]}>
-        <mesh castShadow><boxGeometry args={[0.36, 0.42, 0.22]} /><meshStandardMaterial color="#d7dce5" roughness={0.6} /></mesh>
-      </group>
-    </>
-  );
-}
-
-export const GROUND = -0.75;
-
-function Frame() {
-  // Upright legs from the roof slab to the underside of the tilted row.
-  const legs: [number, number, number][] = [];
-  for (const x of [X0 + 0.12, 0, X1 - 0.12]) for (const z of [-PH / 2 + 0.2, PH / 2 - 0.2]) {
-    const top = -z * Math.sin(TILT) - 0.03;
-    legs.push([x, z * Math.cos(TILT), top]);
-  }
-  return (
-    <>
-      {legs.map(([x, z, top], i) => (
-        <mesh key={i} castShadow receiveShadow position={[x, (top + GROUND) / 2, z]}>
-          <boxGeometry args={[0.05, top - GROUND, 0.05]} /><meshStandardMaterial {...aluminium} />
-        </mesh>
-      ))}
-    </>
-  );
-}
+const spin = new THREE.Quaternion();
+const Y = new THREE.Vector3(0, 1, 0);
 
 export function DockModel({ state }: { state: S }) {
-  const cellTex = useCellTexture();
-  const dustTex = useDustTexture();
+  const parts = useParts(use(loadRobot()));
+  const angle = useRef(0);
+  useFrame((_, dt) => {
+    const st = state.current;
+    const e = st.explode;
+    parts.carriage.position.x = st.carriage;
+    const lift = (o: THREE.Object3D, d: number, up: THREE.Vector3) => {
+      const b = o.userData.base as THREE.Vector3 | undefined;
+      if (b) o.position.copy(b).addScaledVector(up, d * e);
+    };
+    lift(parts.cover, 0.2, NORMAL);
+    lift(parts.drive, 0.1, NORMAL);
+    lift(parts.dockCover, 0.24, Y);
+    for (const o of parts.refplate) lift(o, 0.08, NORMAL);
+    if (st.brushOn) angle.current += Math.min(dt, 0.05) * 16;
+    parts.brush.quaternion.copy(parts.brushBase).multiply(spin.setFromAxisAngle(Y, angle.current));
+    if (parts.twin) parts.twin.emissiveIntensity = 0.6 * (1 - clamp01(st.twinDim));
+    if (parts.clean) parts.clean.emissiveIntensity = 0.6;
+  });
   return (
-    <>
-    <Frame />
-    <group rotation={[TILT, 0, 0]}>
-      {Array.from({ length: PANELS }, (_, i) => <Panel key={i} index={i} state={state} cellTex={cellTex} dustTex={dustTex} />)}
-      <Rails state={state} />
-      <Carriage state={state} />
-      <Dock state={state} />
+    <group position={[0, GROUND, 0]} scale={SCALE}>
+      <primitive object={parts.root} />
+      <Dust state={state} />
     </group>
-    </>
   );
 }

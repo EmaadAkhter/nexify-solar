@@ -1,5 +1,5 @@
 "use client";
-// Turn the dock over. A still is always there first; on capable devices the
+// Turn the robot over (the Fusion 360 model). A still is always there first; on capable devices the
 // live model replaces it when the browser is idle. The two buttons work in
 // both: without 3D they switch between the assembled and the pulled-apart still.
 import dynamic from "next/dynamic";
@@ -42,8 +42,8 @@ export function ProductViewer() {
             srcSet={explode ? "/media/dock-parts-800.webp 800w, /media/dock-parts-1400.webp 1400w" : "/media/dock-whole-800.webp 800w, /media/dock-whole-1400.webp 1400w"}
             sizes="(min-width: 1024px) 720px, 100vw" width={1400} height={1050} decoding="async" fetchPriority="high"
             alt={explode
-              ? "The dock pulled apart: the brush carriage lifted off its two rails, the sensor head with its clean and twin reference cells raised, and the control box moved aside."
-              : "The dock assembled on a row of four panels: two aluminium rails, the yellow brush carriage, and the sensor head and control box at the end of the row."}
+              ? "The robot pulled apart: the carriage cover lifted to show the orange roller brush and its drive, the clean and twin reference cells raised, and the dock cover lifted off the mechanism the carriage parks on."
+              : "The robot assembled on its test frame: a solar panel between two aluminium rails, the white brush carriage across the panel, the plate with the clean and twin reference cells, and the dock at the end of the rails with its own panel on top."}
           />
         </picture>
         {mode !== "poster" && <div className={v.canvas}><ProductScene view={view} onSlow={onSlow} onReady={onReady} tick={tick} /></div>}
@@ -54,13 +54,13 @@ export function ProductViewer() {
         </button>
         {mode === "live" && (
           <span className={v.turn}>
-            <button type="button" className="btn btn-quiet" onClick={() => turn(-STEP)} aria-label="Turn the dock left">←</button>
-            <button type="button" className="btn btn-quiet" onClick={() => turn(STEP)} aria-label="Turn the dock right">→</button>
+            <button type="button" className="btn btn-quiet" onClick={() => turn(-STEP)} aria-label="Turn the robot left">←</button>
+            <button type="button" className="btn btn-quiet" onClick={() => turn(STEP)} aria-label="Turn the robot right">→</button>
           </span>
         )}
       </div>
       <figcaption className={v.caption}>
-        3D model built from the design dimensions, not a photo. {mode === "live" ? "Drag or use the arrows to turn it." : ""}
+        3D model from our Fusion 360 assembly, not a photo. {mode === "live" ? "Drag or use the arrows to turn it." : ""}
       </figcaption>
     </figure>
   );
