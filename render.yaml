@@ -60,3 +60,10 @@ services:
         sync: false
       - key: TWILIO_WHATSAPP_FROM
         sync: false
+      # MQTT over TLS (optional; needs a broker elsewhere). See DEPLOY.md, "MQTT".
+      - key: MQTT_URL
+        sync: false
+      - key: MQTT_CA_CERT
+        sync: false
+      - key: MQTT_CA_KEY
+        sync: false

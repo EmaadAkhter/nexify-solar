@@ -25,6 +25,7 @@
 
 #include "version.h"
 #include "ota.h"
+#include "mqtt.h"
 
 static std::vector<String> pending;          // in RAM, not yet sent
 static const size_t PENDING_MAX = 40;
@@ -162,9 +163,19 @@ static void handleReply(const String &reply) {
   if (!o.isNull()) otaOffer(o["version"] | "", o["path"] | "", o["size"] | 0u, o["sha256"] | "");
 }
 
+int cloudSignedPost(const char *path, const String &body, String *reply, uint16_t timeoutMs) {
+  if (!identityHasV2Key()) return -1;
+  return request(path, body, reply, timeoutMs);
+}
+
 static bool post(const String &body, uint16_t timeoutMs = 8000) {
-  // v2 key → Rust API; v1 key → the old Next.js route.
   String reply;
+  // MQTT first when this dock has its certificate and the link is up.
+  if (identityHasV2Key() && mqttRequest(body, reply, timeoutMs < 4000 ? timeoutMs : 4000)) {
+    handleReply(reply); otaConfirm();
+    return true;
+  }
+  // v2 key → Rust API; v1 key → the old Next.js route.
   int code = request(identityHasV2Key() ? "/v1/ingest" : "/api/ingest", body, &reply, timeoutMs);
   if (code < 200 || code >= 300) Serial.printf("[cloud] upload failed: HTTP %d\n", code);
   else { handleReply(reply); otaConfirm(); }
@@ -262,6 +273,10 @@ bool skyOk() { return !isnan(skyIrradianceNow()); }
 void cloudTick() {
   uint32_t now = millis();
   if (tracerBusy()) return;
+  // Keep the MQTT link alive; connecting or enrolling (a few seconds of TLS)
+  // only while the robot is parked and no update is downloading.
+  mqttTick(!robotBusy() && !otaBusy());
+  if (mqttTakePoke()) { lastUpload = 0; lastCmdPoll = 0; }   // a command is waiting: upload now
   // While the carriage moves the robot task (higher priority) watches the
   // limit switches, so the main loop may talk to the network, but only
   // briefly: every 10 s, a short upload whose reply can carry "stop".
@@ -289,7 +304,7 @@ void cloudTick() {
     String r;
     if (request("/v1/device/whoami", "{}", &r) == 200) {
       JsonDocument d;
-      if (!deserializeJson(d, r)) claimed = d["claimed"] | false;
+      if (!deserializeJson(d, r)) { claimed = d["claimed"] | false; mqttServerOffers(d["mqtt"] | false); }
     }
   }
 

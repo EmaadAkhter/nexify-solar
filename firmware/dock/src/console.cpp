@@ -2,6 +2,7 @@
 // Type "help" in the PlatformIO serial monitor. The commands follow the
 // build-and-test order on the wiring sheet (§9).
 #include "ota.h"
+#include "mqtt.h"
 #include <Arduino.h>
 #include "console.h"
 #include "app.h"
@@ -38,6 +39,7 @@ static void help() {
     "relaylow 0|1           relay module polarity (1 = switches on LOW)\n"
     "settings | factory     show calibration / reset it to config.h\n"
     "wifi                   open the Wi-Fi setup hotspot again\n"
+    "mqtt | mqtt reset      MQTT link status / drop this dock's key and certificate\n"
     "id                     device id, key state, API address, paired box\n"
     "pair key <32 hex>      store the device key from provisioning\n"
     "pair url <https://..>  API address (Rust backend)\n"
@@ -61,6 +63,8 @@ static void run(String cmd) {
   if (cmd == "help" || cmd == "?") help();
   else if (cmd == "status") appPrintStatus(Serial);
   else if (cmd == "ota") otaPrint(Serial);
+  else if (cmd == "mqtt") mqttPrint(Serial);
+  else if (cmd == "mqtt reset") mqttForget();
   else if (cmd == "scan") sensors.i2cScan(Serial);
   else if (cmd == "read") { app.last = sensors.read(); appPrintStatus(Serial); }
   else if (cmd == "sweep") appRunSweep(true);

@@ -28,7 +28,7 @@ pub async fn process(
     dev: &store::DeviceRow,
     body: &[u8],
 ) -> ApiResult<serde_json::Value> {
-    let batch: UploadBatch = serde_json::from_slice(&body)
+    let batch: UploadBatch = serde_json::from_slice(body)
         .map_err(|e| ApiError::bad(format!("Body is not a batch: {e}")))?;
     let (items, dropped) = batch.parse_items(MAX_ITEMS);
     let rx = domain::time::now();
