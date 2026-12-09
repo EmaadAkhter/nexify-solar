@@ -62,15 +62,17 @@ impl Store {
         org_id: &str,
         site_id: &str,
         name: &str,
+        claimed_by: &str,
     ) -> Result<ClaimResult> {
         let r = sqlx::query(
-            "UPDATE devices SET org_id = $1, site_id = $2, name = $3, claimed_at = now() \
+            "UPDATE devices SET org_id = $1, site_id = $2, name = $3, claimed_at = now(), claimed_by = $5 \
              WHERE device_id = $4 AND org_id IS NULL",
         )
         .bind(org_id)
         .bind(site_id)
         .bind(name)
         .bind(device_id)
+        .bind(claimed_by)
         .execute(&self.db)
         .await?;
         if r.rows_affected() == 1 {
@@ -128,7 +130,10 @@ impl Store {
     }
 
     pub async fn put_token(&self, token: &str, org_id: &str, label: &str) -> Result<()> {
-        sqlx::query("UPSERT INTO api_tokens (token_hash, org_id, label, created_at) VALUES ($1, $2, $3, now())")
+        sqlx::query(
+            "INSERT INTO api_tokens (token_hash, org_id, label, created_at) VALUES ($1, $2, $3, now()) \
+             ON CONFLICT (token_hash) DO UPDATE SET org_id = excluded.org_id, label = excluded.label",
+        )
             .bind(domain::auth::sha256_hex(token))
             .bind(org_id)
             .bind(label)
@@ -282,7 +287,7 @@ impl Store {
     /// Conditional on still belonging to `org_id`; false if it did not.
     pub async fn unclaim_device(&self, device_id: &str, org_id: &str) -> Result<bool> {
         let r = sqlx::query(
-            "UPDATE devices SET org_id = NULL, site_id = NULL, name = NULL, claimed_at = NULL \
+            "UPDATE devices SET org_id = NULL, site_id = NULL, name = NULL, claimed_at = NULL, claimed_by = NULL \
              WHERE device_id = $1 AND org_id = $2",
         )
         .bind(device_id)

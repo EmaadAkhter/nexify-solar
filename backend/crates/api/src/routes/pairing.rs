@@ -6,8 +6,10 @@
 //!    it is re-derived from DEVICE_MASTER_KEY.
 //! 2. On site, the control box asks the dock for a claim code; the dock calls
 //!    `POST /v1/device/claim-code` (signed). The box shows the code and a QR.
-//! 3. In the console, the installer scans or types the code and picks a site:
-//!    `POST /v1/claim {code, siteId | site, name}`.
+//! 3. In the console, a signed-in admin of an org scans or types the code and
+//!    picks a site: `POST /v1/claim {code, siteId | site, name}`. The device
+//!    joins that person's org (the `x-org` they are working in) and records
+//!    who added it.
 
 use crate::error::{ApiError, ApiResult};
 use crate::state::AppState;
@@ -15,6 +17,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use bytes::Bytes;
+use domain::account::Role;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -83,8 +86,12 @@ pub async fn whoami(
         Some(s) => app.store().site(s).await?.and_then(|s| s.name),
         None => None,
     };
+    let org = match &dev.org_id {
+        Some(o) => app.store().org_name(o).await?,
+        None => None,
+    };
     Ok(Json(json!({
-        "device_id": dev.device_id, "claimed": dev.org_id.is_some(), "site": site, "name": dev.name,
+        "device_id": dev.device_id, "claimed": dev.org_id.is_some(), "site": site, "name": dev.name, "org": org,
         "server_time": domain::time::now(),
     })))
 }
@@ -117,7 +124,7 @@ pub async fn peek(
     h: HeaderMap,
     Path(code): Path<String>,
 ) -> ApiResult<Json<Value>> {
-    app.auth_console(&h).await?;
+    app.auth_org(&h, Role::Admin).await?;
     let code = domain::auth::normalise_claim_code(&code)
         .ok_or_else(|| ApiError::bad("That does not look like a claim code."))?;
     let dev_id = app
@@ -164,7 +171,8 @@ pub async fn claim(
     h: HeaderMap,
     Json(req): Json<ClaimReq>,
 ) -> ApiResult<Json<Value>> {
-    let org = app.auth_console(&h).await?;
+    let p = app.auth_org(&h, Role::Admin).await?;
+    let org = p.org.clone();
     let code = domain::auth::normalise_claim_code(&req.code)
         .ok_or_else(|| ApiError::bad("That does not look like a claim code."))?;
     let dev_id = app
@@ -195,7 +203,7 @@ pub async fn claim(
     };
     match app
         .store()
-        .claim_device(&dev_id, &org, &site_id, &name)
+        .claim_device(&dev_id, &org, &site_id, &name, &p.who(None))
         .await?
     {
         store::ClaimResult::Claimed => {}

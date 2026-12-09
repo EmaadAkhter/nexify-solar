@@ -28,13 +28,13 @@ async fn roundtrip() {
     );
     st.ensure_org("org-t", "Test").await.unwrap();
     assert_eq!(
-        st.claim_device(&dev, "org-t", "site-t", "Roof")
+        st.claim_device(&dev, "org-t", "site-t", "Roof", "test")
             .await
             .unwrap(),
         ClaimResult::Claimed
     );
     assert_eq!(
-        st.claim_device(&dev, "org-x", "site-x", "Other")
+        st.claim_device(&dev, "org-x", "site-x", "Other", "test")
             .await
             .unwrap(),
         ClaimResult::AlreadyClaimed(Some("org-t".into()))

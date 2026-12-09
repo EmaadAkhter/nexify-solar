@@ -1,3 +1,4 @@
+mod accounts;
 mod edit;
 mod ingest;
 mod pairing;
@@ -6,7 +7,7 @@ mod stream;
 
 use crate::state::AppState;
 use axum::extract::{DefaultBodyLimit, State};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, patch, post};
 use axum::{Json, Router};
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
@@ -20,6 +21,21 @@ pub fn router(app: AppState) -> Router {
         .route("/v1/device/whoami", post(pairing::whoami))
         // factory
         .route("/v1/provision", post(pairing::provision))
+        // people and orgs
+        .route("/v1/auth/signup", post(accounts::signup))
+        .route("/v1/auth/login", post(accounts::login))
+        .route("/v1/auth/logout", post(accounts::logout))
+        .route("/v1/me", get(accounts::me).patch(accounts::patch_me))
+        .route("/v1/orgs", post(accounts::create_org))
+        .route("/v1/org", get(accounts::org).patch(accounts::patch_org))
+        .route(
+            "/v1/org/members/{id}",
+            patch(accounts::patch_member).delete(accounts::delete_member),
+        )
+        .route("/v1/org/invites", post(accounts::create_invite))
+        .route("/v1/org/invites/{id}", delete(accounts::delete_invite))
+        .route("/v1/invites/{code}", get(accounts::peek_invite))
+        .route("/v1/invites/{code}/accept", post(accounts::accept_invite))
         // console
         .route("/v1/claim", post(pairing::claim))
         .route("/v1/claim/{code}", get(pairing::peek))

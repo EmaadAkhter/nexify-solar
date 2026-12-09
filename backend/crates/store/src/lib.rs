@@ -2,11 +2,13 @@
 //! idempotent upsert, so the workers can safely re-process a JetStream
 //! message. Schema: `migrations/*.sql`.
 
+mod accounts;
 mod commands;
 mod registry;
 mod rows;
 mod telemetry;
 
+pub use accounts::*;
 pub use commands::{COMMAND_KINDS, COMMAND_TTL_S, new_timeuuid};
 pub use registry::ClaimResult;
 pub use rows::*;

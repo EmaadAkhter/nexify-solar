@@ -1,33 +1,31 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { gateEnabled, passwordOk, signIn } from "@/lib/access";
+import { accountsEnabled, gateEnabled, safeNext, signedIn } from "@/lib/access";
+import { LoginForm } from "@/components/console/AccountForms";
 import s from "@/components/console/console.module.css";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Sign in" };
 
-async function login(form: FormData) {
-  "use server";
-  const next = String(form.get("next") ?? "/console");
-  if (!passwordOk(String(form.get("password") ?? ""))) redirect(`/console/login?error=1&next=${encodeURIComponent(next)}`);
-  await signIn();
-  redirect(next.startsWith("/console") ? next : "/console");
-}
-
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
-  const { next = "/console", error } = await searchParams;
-  if (!gateEnabled()) redirect(next);
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const next = safeNext((await searchParams).next);
+  const accounts = accountsEnabled();
+  if (!accounts && !gateEnabled()) redirect(next);
+  if (accounts && (await signedIn())) redirect(next);
   return (
     <div className={s.formPage}>
-      <h1>Sign in to the live console</h1>
-      <p className={s.formLede}>Demo sites are open to everyone. Live sites and adding devices need the console password.</p>
-      <form action={login} className={s.form}>
-        <input type="hidden" name="next" value={next} />
-        <label className={s.field}>
-          <span>Password</span>
-          <input type="password" name="password" autoComplete="current-password" required autoFocus />
-        </label>
-        {error && <p className={s.formError} role="alert">That password is not right.</p>}
-        <button type="submit" className={s.primaryBtn}>Sign in</button>
-      </form>
+      <h1>Sign in to the Nexify console</h1>
+      <p className={s.formLede}>
+        {accounts ? "See your organisation's sites and docks, add a dock, and invite your team. Demo sites stay open without an account."
+          : "Demo sites are open to everyone. Live sites and adding devices need the console password."}
+      </p>
+      <LoginForm next={next} legacy={!accounts} />
+      {accounts && (
+        <p className={s.formAlt}>
+          New here? <Link href={`/console/signup${next !== "/console" ? `?next=${encodeURIComponent(next)}` : ""}`}>Create an account</Link>.
+          {" "}Forgot your password? There is no email reset yet: ask an admin of your organisation for a new invitation.
+        </p>
+      )}
     </div>
   );
 }

@@ -263,3 +263,47 @@
 .cmdList li[data-status="failed"], .cmdList li[data-status="expired"] { border-color: var(--c-wiring); }
 .cmdList li[data-status="queued"], .cmdList li[data-status="sent"] { border-color: var(--sun); }
 .linkBtn { font: inherit; background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; cursor: pointer; }
+
+/* ---- Accounts and team ------------------------------------------------------- */
+.fieldError { color: var(--c-wiring); font-size: 14px; font-weight: 600; }
+.field input[aria-invalid="true"], .field select[aria-invalid="true"] { border-color: var(--c-wiring); }
+.okNote { color: var(--v-healthy); font-weight: 600; font-size: 15px; }
+.formAlt { margin-top: 18px; color: var(--ink-2); font-size: 15px; }
+.formAlt a { color: var(--ink); }
+.authBtn { min-height: 44px; }
+.linkBox { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; margin-top: 8px; }
+.linkBox input { flex: 1 1 260px; font: inherit; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; color: var(--ink);
+  background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-height: 44px; }
+.teamGrid { display: grid; gap: 28px; margin-top: 28px; }
+.teamSection { background: var(--paper-2); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.teamSection h2 { font-size: 20px; margin-bottom: 6px; }
+.teamSection > p { color: var(--ink-2); font-size: 15px; max-width: 60ch; }
+.memberList { list-style: none; margin: 12px 0 0; padding: 0; }
+.memberRow { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.memberRow:last-child { border-bottom: 0; }
+.memberWho { display: grid; gap: 2px; min-width: 0; }
+.memberWho b { font-weight: 600; }
+.memberWho span { color: var(--ink-2); font-size: 14px; overflow-wrap: anywhere; }
+.memberActions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.memberActions select { font: inherit; font-size: 14px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 44px; }
+.memberActions .ghostBtn, .memberActions .dangerBtn { min-height: 44px; }
+.roleTag { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 3px 8px; background: var(--paper); border: 1px solid var(--line); color: var(--ink-2); }
+.roleTag[data-role="owner"], .roleTag[data-role="admin"] { color: var(--sun-ink); border-color: var(--sun); }
+.roleHelp { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); }
+.roleHelp b { color: var(--ink); }
+.orgSwitch { display: flex; gap: 6px; align-items: center; }
+.orgSwitch select { font: inherit; font-size: 14px; color: var(--ink); background: var(--paper-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; max-width: 200px; min-height: 36px; }
+.who { display: flex; gap: 12px; align-items: center; }
+.who a { color: var(--ink-2); text-decoration: none; }
+.who a:hover { color: var(--ink); text-decoration: underline; }
+.barNav a:focus-visible, .who a:focus-visible, .linkBtn:focus-visible, .orgSwitch select:focus-visible,
+.memberActions select:focus-visible, .ghostBtn:focus-visible, .dangerBtn:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+.notice { background: var(--paper-2); border-left: 4px solid var(--sun); padding: 14px 16px; margin: 0 0 22px; font-size: 15px; }
+.notice a { color: var(--ink); font-weight: 600; }
+@media (max-width: 760px) {
+  .bar { flex-wrap: wrap; gap: 12px 18px; padding: 12px 16px; }
+  .barRight { margin-left: 0; width: 100%; flex-wrap: wrap; }
+  .main { padding: 20px 16px; }
+}
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.form > .ghostBtn, .form > a.primaryBtn { justify-self: start; } a.primaryBtn { text-decoration: none; display: inline-flex; align-items: center; }

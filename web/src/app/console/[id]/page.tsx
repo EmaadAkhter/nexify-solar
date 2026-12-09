@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { signedIn } from "@/lib/access";
+import { atLeast, caller, currentRole, signedIn } from "@/lib/access";
 import { getSite } from "@/lib/data";
 import { ACTION, VERDICT } from "@/lib/verdicts";
 import { ago, day, inr, kwh, pct, time } from "@/lib/format";
@@ -31,7 +31,8 @@ export default async function SitePage({ params, searchParams }: {
   const { id } = await params;
   const { day: dayParam } = await searchParams;
   const inside = await signedIn();
-  const site = await getSite(id, { live: inside, day: dayParam });
+  const site = await getSite(id, { live: inside, day: dayParam, who: await caller() });
+  const role = await currentRole();
   if (!site && !inside) redirect(`/console/login?next=${encodeURIComponent(`/console/${id}`)}`);
   if (!site) notFound();
   const v = VERDICT[site.verdict];
@@ -44,7 +45,10 @@ export default async function SitePage({ params, searchParams }: {
   const relative = label === "Today" || label === "Yesterday";
   const onDay = relative ? label.toLowerCase() : `on ${label}`;
   const dayLabels = Array.from({ length: 14 }, (_, k) => k - 13).map((d) => (d === 0 ? label : day(start + d * 86400000 + 6 * 3600000)));
-  const editable = inside && Boolean(site.day);
+  // Only your own org's sites are editable, by role; demo sites are read-only.
+  const own = Boolean(site.day && site.own);
+  const operate = own && atLeast(role, "operator");
+  const editable = own && atLeast(role, "admin");
   const agreeing = site.witnesses.filter((w) => w.stance === "supports").length;
 
   return (
@@ -116,12 +120,12 @@ export default async function SitePage({ params, searchParams }: {
       <section className={`${s.panel} ${s.grid75}`}>
         <div>
           <div className={s.panelHead}><h2>Case files</h2><p>Every diagnosis, what was done, and whether it worked.</p></div>
-          <CaseFiles cases={site.cases} siteId={site.id} editable={editable} />
+          <CaseFiles cases={site.cases} siteId={site.id} editable={operate} />
         </div>
         <div>
           <div className={s.panelHead}><h2>Cleaning robot</h2></div>
           <RobotRail state={site.robot} progress={site.robotProgress} nextCleanAt={site.nextCleanAt} />
-          {editable && site.deviceId && <CommandPanel deviceId={site.deviceId} />}
+          {operate && site.deviceId && <CommandPanel deviceId={site.deviceId} />}
         </div>
       </section>
 

@@ -813,7 +813,7 @@ pub async fn ensure_sites(ctx: &Ctx, org: &str) -> Result<()> {
             .is_some_and(|d| d.org_id.is_none())
         {
             ctx.store
-                .claim_device(&dev, org, s.id, "Sensor head (simulated)")
+                .claim_device(&dev, org, s.id, "Sensor head (simulated)", "simulator")
                 .await?;
         }
     }

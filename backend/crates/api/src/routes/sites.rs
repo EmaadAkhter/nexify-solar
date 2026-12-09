@@ -6,6 +6,7 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use domain::Verdict;
+use domain::account::Role;
 use serde_json::{Value, json};
 
 /// The dock that speaks for a site (first device of kind "dock").
@@ -67,7 +68,8 @@ pub(crate) async fn summary(app: &AppState, s: &store::SiteRow) -> ApiResult<Sit
 }
 
 pub async fn list(State(app): State<AppState>, h: HeaderMap) -> ApiResult<Json<Vec<SiteSummary>>> {
-    let org = app.auth_console(&h).await?;
+    let p = app.auth_org(&h, Role::Viewer).await?;
+    let org = p.org.clone();
     let sites = app.store().sites(&org).await?;
     let mut out = Vec::with_capacity(sites.len());
     // With the simulator off, its demo sites disappear from the console.
@@ -118,7 +120,8 @@ pub async fn create(
     h: HeaderMap,
     Json(ns): Json<NewSite>,
 ) -> ApiResult<Json<Value>> {
-    let org = app.auth_console(&h).await?;
+    let p = app.auth_org(&h, Role::Admin).await?;
+    let org = p.org.clone();
     let id = insert_site(&app, &org, ns).await?;
     Ok(Json(json!({ "ok": true, "id": id })))
 }
@@ -172,7 +175,8 @@ pub async fn detail(
     Path(id): Path<String>,
     Query(q): Query<DayQuery>,
 ) -> ApiResult<Json<Value>> {
-    let org = app.auth_console(&h).await?;
+    let p = app.auth_org(&h, Role::Viewer).await?;
+    let org = p.org.clone();
     let site = app
         .store()
         .site(&id)
@@ -333,7 +337,8 @@ pub async fn device(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResult<Json<Value>> {
-    let org = app.auth_console(&h).await?;
+    let p = app.auth_org(&h, Role::Viewer).await?;
+    let org = p.org.clone();
     let dev = app
         .store()
         .device(&id)
