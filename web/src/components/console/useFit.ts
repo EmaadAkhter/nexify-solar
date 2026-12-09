@@ -15,5 +15,6 @@ export function useFit(ref: RefObject<Element | null>, viewW: number, maxK = 1.8
     return () => ro.disconnect();
   }, [ref]);
   const k = w > 0 ? Math.min(maxK, Math.max(1, viewW / w)) : 1;
-  return { width: w, k, style: { "--k": k.toFixed(3) } as React.CSSProperties };
+  // No style at all at k = 1: the CSP blocks style attributes in server HTML.
+  return { width: w, k, style: k > 1 ? ({ "--k": k.toFixed(3) } as React.CSSProperties) : undefined };
 }

@@ -214,3 +214,13 @@ fieldset.sr-reset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .render-hero { background: var(--night); }
 .render-product { background: var(--night); }
 .render-roof { background: var(--night); }
+
+/* 404 */
+.not-found { padding-block: var(--s-9) var(--s-9); min-height: 60svh; }
+.not-found-code { font-size: var(--t-sm); font-weight: 700; color: var(--ink-3); letter-spacing: 0.08em; margin-bottom: var(--s-3); }
+.not-found h1 { max-width: 16ch; }
+.not-found-lead { margin-top: var(--s-5); font-size: var(--t-lg); color: var(--ink-2); max-width: 34em; }
+.not-found-links { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-6); }
+
+/* While the small-screen menu is open the page behind it does not scroll. */
+html:has(details[data-menu][open]) { overflow: hidden; }
