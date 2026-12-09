@@ -54,16 +54,22 @@ function Driver({ state, still, onTick, onSlow, onReady, wide }: {
   useFrame((_, dt) => {
     if (still === undefined) {
       clock.current += Math.min(dt, 0.1);
-      // Watch ~60 frames once the scene has settled: if the device can't keep up, go
+      // Watch the frame rate once the scene has settled: if the device can't keep up, go
       // back to the poster. The median, not the mean, so one-off stalls (shader
       // compiles when the model and its lighting first appear, a tab switch) don't
       // count as a slow device.
+      // The first 60 frames are skipped (model upload, shadow maps, the page still
+      // loading around it); only a median under 15 fps over the next 120 counts.
       const f = frames.current;
-      if (f.length < 90) {
+      if (f.length < 180) {
         f.push(dt);
-        if (f.length === 90) {
-          const steady = f.slice(30).sort((a, b) => a - b);
-          if (steady[steady.length >> 1] > 1 / 20) onSlow?.();
+        if (f.length === 180) {
+          const steady = f.slice(60).sort((a, b) => a - b);
+          const median = steady[steady.length >> 1];
+          if (median > 1 / 15) {
+            console.info(`[nexify] 3D hero off: ${Math.round(1 / median)} fps on this machine.`);
+            onSlow?.();
+          }
         }
       }
     }
