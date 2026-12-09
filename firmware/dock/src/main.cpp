@@ -13,14 +13,17 @@
 #include "link.h"
 #include "app.h"
 #include "console.h"
+#include "identity.h"
 
 void setup() {
   outputsSafeBoot();
   Serial.begin(115200);
   delay(200);
-  Serial.println("\n=== Nexify dock firmware 0.1.0 ===");
+  Serial.println("\n=== Nexify dock firmware 0.2.0 ===");
 
   settingsLoad();
+  identityBegin();
+  Serial.printf("device id %s\n", identityId());
   outputsAllOff();                 // re-apply the relay level from saved settings
 
   if (!sensors.begin()) Serial.println("[setup] sensor chips missing: type 'scan' to check the I2C bus");

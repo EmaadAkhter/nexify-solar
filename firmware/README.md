@@ -6,7 +6,7 @@ Two ESP32-WROOM-32 boards, built with PlatformIO (Arduino framework).
 |---|---|---|
 | `dock/` | ESP32 #1, in the IP65 dock box | Reads the panel and sensors, runs the I–V sweep, decides the cause of lost output, drives the cleaning robot and pump, uploads to the cloud |
 | `controlbox/` | ESP32 #2, indoors, 2.8" touch TFT | Shows the verdict and action, Clean now / Mode buttons |
-| `common/` | both | The ESP-NOW radio messages (`nexify_link.h`) |
+| `common/` | both | The ESP-NOW radio messages (`nexify_link.h`) and the shared crypto (`nexify_crypto.h`) |
 
 Pins follow *Team Nexify: wiring and circuit diagrams* (9 Dec 2026). They all live in
 `dock/include/pins.h` and `controlbox/platformio.ini`.
@@ -14,8 +14,8 @@ Pins follow *Team Nexify: wiring and circuit diagrams* (9 Dec 2026). They all li
 ## First build
 
 1. Install VS Code + the PlatformIO extension.
-2. `cp dock/include/secrets.example.h dock/include/secrets.h` and fill in the ingest URL and device key
-   (leave the placeholders to run offline; uploads are then skipped).
+2. `cp dock/include/secrets.example.h dock/include/secrets.h` (only the hotspot password matters now;
+   the API address and key come from provisioning, below).
 3. Open `firmware/dock` in PlatformIO → Build → Upload. **Unplug the LM2596 5 V wire from VIN while the
    USB cable is in.**
 4. Open the serial monitor (115200) and type `help`.
@@ -23,6 +23,30 @@ Pins follow *Team Nexify: wiring and circuit diagrams* (9 Dec 2026). They all li
 
 On first boot the dock opens a Wi-Fi hotspot **Nexify-Dock** (password in `secrets.h`, default
 `nexify2026`). Join it from a phone and pick the home network. After 3 minutes it carries on offline.
+
+## Pairing: dock → cloud, box → dock
+
+Three steps, each proving something different.
+
+1. **Provision the dock (once, at your bench).** With the API running and the dock on USB:
+   ```
+   python3 backend/scripts/provision.py --api https://YOUR-API --token $PROVISION_TOKEN --port /dev/ttyUSB0
+   ```
+   It reads the dock's id (`dock-` + its MAC), registers it, and writes `pair url` and `pair key` into
+   the dock's flash. From then on every upload is signed: `x-sig = HMAC-SHA256(key, "<ts>.<body>")`.
+   The key never travels again and the server does not store it (it re-derives it from its master key).
+2. **Pair the control box with the dock (on site).** Power the dock on: for 3 minutes it accepts a new
+   box (or type `pair box`). On the box: **Next** to *Setup* → **Pair**. They agree on a secret with
+   X25519, and from then on the radio link is encrypted and every command carries an HMAC tag plus a
+   fresh nonce from the dock, so a recorded "Clean now" cannot be replayed. The box shows a 4-digit
+   check code; the console shows the same digits under the dock's devices.
+3. **Add the dock to a site (web console).** On the box: *Setup* → **Add to web**. The dock asks the
+   API for a claim code (valid 15 minutes) and the box shows it with a QR code. Scan it, or open
+   Console → Add device and type it, then pick or create the site.
+
+Console commands: `id`, `pair key|url|id`, `pair box`, `pair forget`, `pair claim`.
+The dock also reports what is attached to it (power and ADC chips, temperature probe ROM codes, the
+paired box) as an `inventory` event at boot and after pairing; the console lists it per device.
 
 ## Bring-up with the console (follows §9 of the wiring sheet)
 
@@ -77,4 +101,12 @@ The decision engine, panel model, sun position and I–V analysis are plain C++:
 ```
 cd firmware/dock
 g++ -std=c++17 -Ilib/nexify_core test/host/test_core.cpp lib/nexify_core/*.cpp -o t && ./t
+```
+
+The pairing and signing crypto (RFC 7748 X25519 vectors, and the same upload-signature vector the
+Rust backend tests) needs mbedTLS on the PC (`apt install libmbedtls-dev`):
+
+```
+cd firmware/common/test
+g++ -std=c++17 -I.. test_crypto.cpp -lmbedcrypto -o t && ./t
 ```

@@ -33,7 +33,7 @@ void setup() {
   tzset();
   delay(50);
   bool recal = digitalRead(PIN_BTN_MODE) == LOW;
-  Serial.println("\n=== Nexify control box 0.1.0 ===");
+  Serial.println("\n=== Nexify control box 0.2.0 ===");
   uiBegin(recal);
   radioBegin();
 }

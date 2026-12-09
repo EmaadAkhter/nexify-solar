@@ -9,6 +9,8 @@
 #include "robot.h"
 #include "cloud.h"
 #include "config.h"
+#include "identity.h"
+#include "link.h"
 
 static String line;
 
@@ -35,6 +37,12 @@ static void help() {
     "relaylow 0|1           relay module polarity (1 = switches on LOW)\n"
     "settings | factory     show calibration / reset it to config.h\n"
     "wifi                   open the Wi-Fi setup hotspot again\n"
+    "id                     device id, key state, API address, paired box\n"
+    "pair key <32 hex>      store the device key from provisioning\n"
+    "pair url <https://..>  API address (Rust backend)\n"
+    "pair id <id>           override the device id (default dock-<mac>)\n"
+    "pair box | forget      accept a new control box for 3 min / forget the box\n"
+    "pair claim             get a claim code for the web console\n"
     "reboot"));
 }
 
@@ -116,6 +124,32 @@ static void run(String cmd) {
   else if (cmd == "settings") settingsPrint(Serial);
   else if (cmd == "factory") { settingsReset(); appApplySettings(); Serial.println("calibration reset"); }
   else if (cmd == "wifi") cloudStartPortal();
+  else if (cmd == "id") { identityPrint(Serial); Serial.printf("box        %s\n", linkPaired() ? linkBoxMac().c_str() : "not paired"); }
+  else if (startsWith(cmd, "pair key ")) {
+    String key = cmd.substring(9); key.trim(); key.toLowerCase();
+    bool hex = key.length() == 32;
+    for (unsigned k = 0; hex && k < key.length(); k++) hex = isxdigit(key[k]);
+    if (hex) { identitySetKey(key); Serial.println("key saved: uploads are now signed"); }
+    else Serial.println("the key is 32 hex characters (from provision.py)");
+  }
+  else if (startsWith(cmd, "pair url ")) {
+    String u = cmd.substring(9); u.trim();
+    if (u.startsWith("https://") || u.startsWith("http://")) { identitySetApiBase(u); Serial.println("API address saved"); }
+    else Serial.println("give a full address, e.g. pair url https://api.example.com");
+  }
+  else if (startsWith(cmd, "pair id ")) {
+    String id = cmd.substring(8); id.trim();
+    bool ok = id.length() >= 3 && id.length() <= 32;
+    for (unsigned k = 0; ok && k < id.length(); k++) ok = isalnum(id[k]) || id[k] == '-' || id[k] == '_';
+    if (ok) { identitySetId(id); Serial.println("device id saved"); } else Serial.println("3-32 letters, digits, - or _");
+  }
+  else if (cmd == "pair box") linkOpenPairing();
+  else if (cmd == "pair forget") linkForget();
+  else if (cmd == "pair claim") {
+    String code, url, msg; uint16_t exp;
+    if (cloudRequestClaimCode(code, url, exp, msg)) Serial.printf("claim code %s (valid %u min)\n%s\n", code.c_str(), exp / 60, url.c_str());
+    else Serial.println(msg);
+  }
   else if (cmd == "reboot") { outputsAllOff(); delay(100); ESP.restart(); }
   else Serial.printf("unknown: %s (type help)\n", cmd.c_str());
 }

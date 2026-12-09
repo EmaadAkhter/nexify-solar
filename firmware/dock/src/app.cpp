@@ -38,9 +38,29 @@ static void queueEvent(const char *type, const String &dataJson) {
   cloudQueue(String("{\"k\":\"e\",\"t\":") + t + ",\"type\":\"" + type + "\",\"data\":" + dataJson + "}");
 }
 
+// What is attached to this dock, for the console's device page.
+static void queueInventory() {
+  String j = "{\"items\":[";
+  auto item = [&](const char *slot, const char *kind, const String &serial, bool ok) {
+    if (j[j.length() - 1] != '[') j += ',';
+    j += "{\"slot\":\""; j += slot; j += "\",\"kind\":\""; j += kind;
+    j += "\",\"serial\":\""; j += serial; j += "\",\"status\":\""; j += ok ? "ok" : "missing"; j += "\"}";
+  };
+  item("ina226", "power", "0x40", sensors.inaOk());
+  item("ads1115", "adc", "0x48", sensors.adsOk());
+  for (int k = 0; k < 2; k++) {
+    String rom = sensors.probeRom(k);
+    item(k == 0 ? "ds18b20:0" : "ds18b20:1", "temp", rom, rom.length() > 0);
+  }
+  item("box", "controlbox", linkBoxMac(), linkPaired());
+  j += "]}";
+  queueEvent("inventory", j);
+}
+
 void appBegin() {
   appApplySettings();
   queueEvent("boot", "{}");
+  queueInventory();
 }
 
 // ---------------------------------------------------------------------------
@@ -274,6 +294,7 @@ static void sendLinkStatus() {
   p.lastSweepEpoch = app.haveSweep ? app.sweep.epoch : 0;
   p.lastPmax = app.haveSweep ? app.sweep.summary.pmax : NAN;
   p.nextCleanEpoch = app.nextCleanEpoch;
+  p.claimed = cloudClaimed();
   linkSendStatus(p);
 }
 
@@ -291,6 +312,18 @@ static void handleLinkCommands() {
       why = ok ? "sweep queued" : "robot is moving";
       if (ok) app.lastSweepMs = millis() - SWEEP_INTERVAL_MS;   // run on the next loop
       break;
+    case NX_CMD_GET_CLAIM: {
+      String code, url, msg; uint16_t exp = 0;
+      bool got = cloudRequestClaimCode(code, url, exp, msg);
+      Serial.printf("[link] claim code for the box: %s\n", got ? code.c_str() : msg.c_str());
+      linkSendClaim(got, code.c_str(), exp, url.c_str(), msg.c_str());
+      return;
+    }
+    case NX_CMD_UNPAIR:
+      linkSendAck(mac, seq, true, "Unpaired");
+      linkForget();
+      queueInventory();
+      return;
     default: ok = false; why = "unknown command";
   }
   if (cmd != NX_CMD_PING) {
@@ -301,7 +334,10 @@ static void handleLinkCommands() {
 
 void appLoop() {
   uint32_t now = millis();
+  linkPoll();
   handleLinkCommands();
+  String pe;
+  if (linkTakePairEvent(pe)) { queueEvent("box_paired", pe); queueInventory(); }
   handleRobotTransitions();
 
   if (lastRead == 0 || now - lastRead >= READ_INTERVAL_MS) {

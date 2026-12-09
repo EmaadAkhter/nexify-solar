@@ -23,3 +23,7 @@ uint32_t cloudQueuedOnDisk();      // bytes waiting in the offline queue
 float skyIrradianceNow();
 bool skyOk();
 void cloudStartPortal();           // console: re-open the Wi-Fi setup hotspot
+// Pairing with the web console: ask the API for a claim code (blocks up to
+// ~8 s; refuses while the robot moves). On failure `message` says why.
+bool cloudRequestClaimCode(String &code, String &url, uint16_t &expiresS, String &message);
+bool cloudClaimed();               // the API says this dock belongs to a site

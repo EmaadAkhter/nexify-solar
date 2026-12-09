@@ -1,21 +1,42 @@
 // nexify_link.h — the radio messages between the dock (ESP32 #1) and the
 // indoor control box (ESP32 #2). Shared by both firmwares; change both
 // together and bump NX_LINK_VERSION when the layout changes.
+//
+// Link v2: the box pairs with one dock.
+//   1. The dock broadcasts a BEACON every 2 s. For 3 minutes after it powers
+//      up (or after "pair box" on its console) the beacon says pairing is open.
+//   2. The box (Setup screen → Pair) broadcasts PAIR_HELLO with its X25519
+//      public key; the dock answers PAIR_REPLY with its own.
+//   3. Both derive the same link key (LMK) and a 4-digit check code
+//      (nexify_crypto.h). The box shows the code; the dock reports it to the
+//      console, so a person can compare. The box proves it has the key with
+//      a tagged PAIR_DONE; then both save the pairing.
+//   4. From then on STATUS, COMMAND, ACK and CLAIM go unicast on an
+//      ESP-NOW peer encrypted with the LMK. Commands also carry an HMAC tag
+//      and the dock's current nonce, so they cannot be forged or replayed.
 #pragma once
 #include <stdint.h>
 
 #define NX_LINK_MAGIC   0x4E58u   // "NX"
-#define NX_LINK_VERSION 1
-// Packets carry this key so a neighbour's ESP-NOW traffic is ignored.
-// Change it per installation (both boards must match).
+#define NX_LINK_VERSION 2
+// Network id in every header: filters a neighbour's unrelated ESP-NOW traffic.
+// Security comes from pairing, not from this number.
 #ifndef NX_PAIR_KEY
 #define NX_PAIR_KEY 0x5EED2026u
 #endif
+// ESP-NOW primary master key (16 bytes). Per-peer LMKs do the real work.
+#define NX_PMK "NexifyPMK-v2-26!"
+#define NX_PAIR_WINDOW_MS 180000UL
 
 enum NxPacketType : uint8_t {
-  NX_PKT_STATUS  = 1,   // dock -> box, every 2 s
-  NX_PKT_COMMAND = 2,   // box -> dock
-  NX_PKT_ACK     = 3,   // dock -> box, answer to a command
+  NX_PKT_STATUS     = 1,   // dock -> box, every 2 s (encrypted unicast)
+  NX_PKT_COMMAND    = 2,   // box -> dock (encrypted, tagged)
+  NX_PKT_ACK        = 3,   // dock -> box, answer to a command
+  NX_PKT_BEACON     = 4,   // dock -> broadcast, every 2 s
+  NX_PKT_PAIR_HELLO = 5,   // box -> broadcast: box public key
+  NX_PKT_PAIR_REPLY = 6,   // dock -> box: dock public key
+  NX_PKT_PAIR_DONE  = 7,   // box -> dock: tagged with the new LMK
+  NX_PKT_CLAIM      = 8,   // dock -> box: claim code for the web console
 };
 
 // What the system thinks is going on. Same numbers in the cloud and the dashboard.
@@ -59,6 +80,8 @@ enum NxCommand : uint8_t {
   NX_CMD_CLEAN_NOW = 1,
   NX_CMD_ABORT = 2,
   NX_CMD_SWEEP_NOW = 3,
+  NX_CMD_GET_CLAIM = 4,     // ask the cloud for a claim code, answered with NX_PKT_CLAIM
+  NX_CMD_UNPAIR = 5,        // forget this box
 };
 
 // Status flags
@@ -99,11 +122,48 @@ struct NxStatusPacket {
   uint32_t lastSweepEpoch;
   float lastPmax;          // W, from the last I–V sweep
   uint32_t nextCleanEpoch; // 0 = none planned
+  uint32_t cmdNonce;       // commands must echo this (changes every 10 s)
+  uint8_t  claimed;        // 1 once the dock belongs to a site in the console
+  uint8_t  pad[3];
 };
 
 struct NxCommandPacket {
   NxHeader h;
-  uint8_t command;         // NxCommand
+  uint8_t  command;        // NxCommand
+  uint32_t nonce;          // cmdNonce from a recent status
+  uint8_t  tag[8];         // HMAC(LMK, everything before tag)[0..8]
+};
+
+struct NxBeaconPacket {
+  NxHeader h;
+  uint8_t pairOpen;        // 1 while the dock accepts a new box
+  uint8_t paired;          // 1 if the dock already has a box
+  uint8_t channel;
+  char    deviceId[24];    // the dock's cloud id, shown on the box
+};
+
+struct NxPairHelloPacket {
+  NxHeader h;
+  uint8_t pub[32];
+};
+
+struct NxPairReplyPacket {
+  NxHeader h;
+  uint8_t pub[32];
+};
+
+struct NxPairDonePacket {
+  NxHeader h;
+  uint8_t tag[8];          // HMAC(LMK, header)[0..8]
+};
+
+struct NxClaimPacket {
+  NxHeader h;
+  uint8_t ok;              // 1 = code below is valid
+  char    code[12];        // "7KQ4-M2XD"
+  uint16_t expiresS;
+  char    url[120];        // QR target: console /add?code=...
+  char    message[48];     // why it failed, for the screen
 };
 
 struct NxAckPacket {

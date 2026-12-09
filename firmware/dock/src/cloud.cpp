@@ -12,25 +12,25 @@
 #include "iv_tracer.h"
 #include "compat.h"
 #include "outputs.h"
+#include "identity.h"
+#include "../../common/nexify_crypto.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"
-#else
-#warning "include/secrets.h not found: copy secrets.example.h to secrets.h. Uploads are disabled."
-#define CLOUD_INGEST_URL  ""
-#define CLOUD_DEVICE_ID   "dock-01"
-#define CLOUD_DEVICE_KEY  ""
+#endif
+#ifndef SETUP_AP_PASSWORD
 #define SETUP_AP_PASSWORD "nexify2026"
 #endif
 
-#define FW_VERSION "0.1.0"
+#define FW_VERSION "0.2.0"
 
 static std::vector<String> pending;          // in RAM, not yet sent
 static const size_t PENDING_MAX = 40;
 static const int CHUNK_LINES = 25;
 static bool fsOk = false;
 static bool lastOk = false;
-static uint32_t lastUpload = 0, lastSky = 0, lastWifiTry = 0;
+static uint32_t lastUpload = 0, lastSky = 0, lastWifiTry = 0, lastWhoami = 0;
+static bool claimed = false;
 
 // Sky data: hourly instant values for today and tomorrow.
 static uint32_t skyT[48];
@@ -100,21 +100,41 @@ void cloudQueue(const String &line) {
   if (pending.size() >= PENDING_MAX) { appendToDisk(pending); pending.clear(); }
 }
 
-static bool post(const String &body) {
-  if (strlen(CLOUD_INGEST_URL) == 0) return false;
+// POST to the API, signed. Returns the HTTP status (negative on a network
+// error) and, if `reply` is given, the response body.
+static int request(const char *path, const String &body, String *reply = nullptr) {
+  const char *base = identityApiBase();
+  if (!strlen(base) || !strlen(identityKey())) return -1;
   WiFiClientSecure client;
-  // Prototype: TLS without certificate pinning. The device key still
+  // Prototype: TLS without certificate pinning. The HMAC signature still
   // authenticates us. For production, pin the server's root CA here.
   client.setInsecure();
   HTTPClient http;
   http.setTimeout(8000);
   http.setConnectTimeout(5000);
-  if (!http.begin(client, CLOUD_INGEST_URL)) return false;
+  String url = String(base) + path;
+  if (!http.begin(client, url)) return -1;
   http.addHeader("Content-Type", "application/json");
-  http.addHeader("x-device-id", CLOUD_DEVICE_ID);
-  http.addHeader("x-device-key", CLOUD_DEVICE_KEY);
+  http.addHeader("x-device-id", identityId());
+  if (identityHasV2Key()) {
+    // v2: HMAC over "<ts>.<body>"; the key itself never leaves the dock.
+    uint32_t ts = time(nullptr);
+    char sig[65];
+    nxSignUpload(identityKey(), ts, body.c_str(), body.length(), sig);
+    http.addHeader("x-ts", String(ts));
+    http.addHeader("x-sig", sig);
+  } else {
+    http.addHeader("x-device-key", identityKey());   // v1 web route
+  }
   int code = http.POST(body);
+  if (reply && code > 0) *reply = http.getString();
   http.end();
+  return code;
+}
+
+static bool post(const String &body) {
+  // v2 key → Rust API; v1 key → the old Next.js route.
+  int code = request(identityHasV2Key() ? "/v1/ingest" : "/api/ingest", body);
   if (code < 200 || code >= 300) Serial.printf("[cloud] upload failed: HTTP %d\n", code);
   return code >= 200 && code < 300;
 }
@@ -124,7 +144,9 @@ static String wrap(const std::vector<String> &lines) {
   size_t len = 64;
   for (const String &l : lines) len += l.length() + 1;
   body.reserve(len);
-  body = "{\"device\":\"" CLOUD_DEVICE_ID "\",\"fw\":\"" FW_VERSION "\",\"items\":[";
+  body = "{\"device\":\"";
+  body += identityId();
+  body += "\",\"fw\":\"" FW_VERSION "\",\"items\":[";
   for (size_t k = 0; k < lines.size(); k++) { if (k) body += ','; body += lines[k]; }
   body += "]}";
   return body;
@@ -219,6 +241,15 @@ void cloudTick() {
     return;
   }
 
+  if (identityHasV2Key() && cloudTimeOk() && (lastWhoami == 0 || now - lastWhoami > 3600000UL)) {
+    lastWhoami = now; watchdogFeed();
+    String r;
+    if (request("/v1/device/whoami", "{}", &r) == 200) {
+      JsonDocument d;
+      if (!deserializeJson(d, r)) claimed = d["claimed"] | false;
+    }
+  }
+
   if (cloudTimeOk() && (lastSky == 0 || now - lastSky > SKY_INTERVAL_MS)) {
     lastSky = now; watchdogFeed(); fetchSky();
   }
@@ -232,4 +263,27 @@ void cloudTick() {
   batch.swap(pending);
   lastOk = post(wrap(batch));
   if (!lastOk) appendToDisk(batch);
+}
+
+bool cloudClaimed() { return claimed; }
+
+bool cloudRequestClaimCode(String &code, String &url, uint16_t &expiresS, String &message) {
+  if (!identityHasV2Key()) { message = "Not provisioned: run provision.py"; return false; }
+  if (!cloudWifiUp()) { message = "Dock is offline: check Wi-Fi"; return false; }
+  if (!cloudTimeOk()) { message = "Clock not set yet: try in a minute"; return false; }
+  if (robotBusy() || tracerBusy()) { message = "Busy: try when the robot is parked"; return false; }
+  watchdogFeed();
+  String r;
+  int st = request("/v1/device/claim-code", "{}", &r);
+  JsonDocument d;
+  deserializeJson(d, r);
+  if (st == 200) {
+    code = (const char *)(d["code"] | "");
+    url = (const char *)(d["url"] | "");
+    expiresS = d["expires_in"] | 900;
+    return code.length() > 0;
+  }
+  if (st == 409) claimed = true;
+  message = st == 409 ? "Already added to a site" : (st == 401 ? "Cloud rejected this dock's key" : "Cloud unreachable");
+  return false;
 }

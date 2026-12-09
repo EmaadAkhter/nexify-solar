@@ -26,6 +26,10 @@ class Sensors {
   Ina226 &ina() { return ina_; }
   Ads1115 &ads() { return ads_; }
   int tempProbeCount() const { return probes_; }
+  bool inaOk() const { return inaOk_; }
+  bool adsOk() const { return adsOk_; }
+  // ROM code of probe k as 16 hex characters (empty if not found).
+  String probeRom(int k);
   void i2cScan(Stream &s);
  private:
   Ina226 ina_;

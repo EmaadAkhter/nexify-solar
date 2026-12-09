@@ -111,3 +111,10 @@ void Sensors::i2cScan(Stream &s) {
   }
   if (!found) s.println("  nothing found: check SDA=21, SCL=22, 3.3 V and GND");
 }
+
+String Sensors::probeRom(int k) {
+  if (k < 0 || k >= probes_) return "";
+  char b[17];
+  for (int i = 0; i < 8; i++) snprintf(b + 2 * i, 3, "%02x", probeAddr[k][i]);
+  return String(b);
+}

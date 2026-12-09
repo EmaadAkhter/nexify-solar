@@ -3,7 +3,7 @@
 #pragma once
 #include <Arduino.h>
 
-enum Screen : uint8_t { SCR_VERDICT = 0, SCR_LAYERS = 1, SCR_ROBOT = 2, SCR_COUNT = 3 };
+enum Screen : uint8_t { SCR_VERDICT = 0, SCR_LAYERS = 1, SCR_ROBOT = 2, SCR_SETUP = 3, SCR_COUNT = 4 };
 
 void uiBegin(bool forceTouchCal);
 void uiTick();               // redraw when needed, read touch

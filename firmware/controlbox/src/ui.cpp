@@ -3,6 +3,10 @@
 #include <Preferences.h>
 #include <time.h>
 #include "radio.h"
+#if __has_include("qrcode.h")
+#include "qrcode.h"          // ESP-IDF's QR encoder (esp_qrcode_*), part of the Arduino core
+#define HAVE_QR 1
+#endif
 
 static TFT_eSPI tft;
 static TFT_eSprite spr(&tft);
@@ -21,6 +25,10 @@ static uint32_t toastUntil = 0;
 static uint32_t lastDraw = 0;
 static bool dirty = true;
 static uint32_t lastTouch = 0;
+// Claim code for the web console (Setup → Add to web)
+static NxClaimPacket claimPkt;
+static bool claimOpen = false;
+static uint32_t claimAt = 0, claimAskedAt = 0;
 
 static const int W = 320, H = 240;
 static const int BTN_Y = 198, BTN_H = 38;
@@ -87,7 +95,7 @@ static void cellTexture(int x, int y, int w, int h) {
 static void header(const NxStatusPacket &s, uint32_t age) {
   g->fillRect(0, 0, W, 24, C_BG);
   g->setTextFont(2); g->setTextDatum(ML_DATUM); g->setTextColor(C_MUTED, C_BG);
-  static const char *names[] = {"Verdict", "Evidence", "Robot"};
+  static const char *names[] = {"Verdict", "Evidence", "Robot", "Setup"};
   g->drawString(names[screen], 10, 12);
   for (int k = 0; k < SCR_COUNT; k++)
     g->fillCircle(78 + k * 10, 12, 3, k == screen ? C_INK : C_GRID);
@@ -96,6 +104,100 @@ static void header(const NxStatusPacket &s, uint32_t age) {
   g->setTextColor(live ? C_INK : C_WIRE, C_BG);
   g->drawString(live ? hhmm(s.epoch) : String("dock offline"), W - 10, 12);
   g->fillCircle(W - (live ? 52 : 96), 12, 4, live ? C_OK : C_WIRE);
+}
+
+static int wrap(const String &text, int x, int y, int w, uint16_t color);
+
+// ---- Setup: pair with the dock, then add the dock to the web console ----
+static bool setupActive() { return screen == SCR_SETUP || !radioPaired(); }
+
+static const char *setupButton(bool &primary) {
+  primary = true;
+  if (!radioPaired()) {
+    PairState ps = radioPairState();
+    if (ps == PAIR_HELLO || ps == PAIR_CONFIRM) { primary = false; return "Pairing"; }
+    primary = radioBeaconAgeMs() < 8000 && radioBeacon().pairOpen;
+    return "Pair";
+  }
+  NxStatusPacket s = radioStatus();
+  if (radioHaveStatus() && s.claimed) { primary = false; return "Show code"; }
+  return "Add to web";
+}
+
+static void drawSetup() {
+  g->setTextDatum(TL_DATUM);
+  g->setTextFont(4); g->setTextColor(C_INK);
+  char b[64];
+  if (!radioPaired()) {
+    PairState ps = radioPairState();
+    bool heard = radioBeaconAgeMs() < 8000;
+    NxBeaconPacket bc = radioBeacon();
+    g->drawString(ps == PAIR_OK ? "Paired" : "Pair with the dock", 14, 34);
+    g->setTextFont(2); g->setTextColor(C_MUTED);
+    int y = 70;
+    if (!heard) {
+      snprintf(b, sizeof(b), "Looking for a dock (channel %u)...", radioChannel());
+      y = wrap(b, 14, y, W - 28, C_MUTED);
+      y = wrap("Power the dock on. This box finds it on its own.", 14, y + 4, W - 28, C_MUTED);
+    } else {
+      snprintf(b, sizeof(b), "Found %s", bc.deviceId);
+      g->setTextColor(C_INK); g->drawString(b, 14, y); y += 22;
+      y = wrap(bc.pairOpen ? "Pairing is open. Tap Pair." :
+                             "Pairing is closed. Switch the dock off and on, then tap Pair within 3 minutes.",
+               14, y, W - 28, bc.pairOpen ? C_OK : C_SUN);
+    }
+    if (ps == PAIR_HELLO || ps == PAIR_CONFIRM) wrap("Agreeing on a secret key with the dock...", 14, y + 8, W - 28, C_SUN);
+    if (ps == PAIR_FAILED) wrap(String("Did not pair: ") + radioPairError(), 14, y + 8, W - 28, C_WIRE);
+    return;
+  }
+  NxStatusPacket s = radioStatus();
+  g->drawString("Setup", 14, 34);
+  g->setTextFont(2); g->setTextColor(C_MUTED);
+  g->drawString("Paired with the dock. Check code:", 14, 70);
+  snprintf(b, sizeof(b), "%04u", radioCheckCode());
+  g->setFreeFont(&FreeSansBold18pt7b); g->setTextColor(C_SUN);
+  g->drawString(b, 14, 90);
+  g->setTextFont(2);
+  wrap("The web console shows the same 4 digits for this box. If they differ, unpair.", 14, 130, W - 28, C_MUTED);
+  bool live = radioStatusAgeMs() < 8000;
+  g->setTextColor(live && s.claimed ? C_OK : C_MUTED);
+  g->drawString(!live ? "Dock offline" : s.claimed ? "Added to the web console" : "Not in the web console yet", 14, 172);
+}
+
+#ifdef HAVE_QR
+static int qrX = 0, qrY = 0, qrScale = 3;
+static void drawQr(esp_qrcode_handle_t q) {
+  int n = esp_qrcode_get_size(q);
+  int scale = max(1, min(qrScale, 150 / (n + 2)));
+  int side = (n + 2) * scale;
+  g->fillRect(qrX, qrY, side, side, TFT_WHITE);       // quiet zone, black on white for scanners
+  for (int y = 0; y < n; y++)
+    for (int x = 0; x < n; x++)
+      if (esp_qrcode_get_module(q, x, y)) g->fillRect(qrX + (x + 1) * scale, qrY + (y + 1) * scale, scale, scale, TFT_BLACK);
+}
+#endif
+
+static void drawClaim() {
+  g->fillRect(0, 24, W, BTN_Y - 26, C_BG);
+  g->setTextDatum(TL_DATUM);
+  g->setTextFont(2); g->setTextColor(C_MUTED);
+  g->drawString("Add this dock in the web console", 12, 30);
+  g->setFreeFont(&FreeSansBold18pt7b); g->setTextColor(C_SUN);
+  g->drawString(claimPkt.code, 12, 56);
+  uint32_t left = claimPkt.expiresS > (millis() - claimAt) / 1000 ? claimPkt.expiresS - (millis() - claimAt) / 1000 : 0;
+  char b[48];
+  snprintf(b, sizeof(b), left ? "Valid for %lu min" : "Expired: ask again", (unsigned long)(left + 59) / 60);
+  g->setTextFont(2); g->setTextColor(left ? C_MUTED : C_WIRE);
+  g->drawString(b, 12, 100);
+  wrap("Scan the code, or type it in Console > Add device.", 12, 124, 150, C_MUTED);
+#ifdef HAVE_QR
+  qrX = 172; qrY = 34;
+  esp_qrcode_config_t cfg = {};
+  cfg.display_func = drawQr;
+  cfg.max_qrcode_version = 10;
+  cfg.qrcode_ecc_level = ESP_QRCODE_ECC_LOW;
+  esp_qrcode_generate(&cfg, claimPkt.url);
+#endif
 }
 
 static void button(int x, int w, const char *label, bool primary) {
@@ -253,7 +355,9 @@ static void render() {
   uint32_t age = radioStatusAgeMs();
   g->fillRect(0, 0, W, H, C_BG);
   header(s, age);
-  if (!radioHaveStatus()) {
+  if (claimOpen) drawClaim();
+  else if (setupActive()) drawSetup();
+  else if (!radioHaveStatus()) {
     g->setTextFont(4); g->setTextDatum(MC_DATUM); g->setTextColor(C_INK);
     g->drawString("Looking for the dock", W / 2, 96);
     g->setTextFont(2); g->setTextColor(C_MUTED);
@@ -263,7 +367,15 @@ static void render() {
   else if (screen == SCR_LAYERS) drawLayers(s);
   else drawRobot(s);
 
-  if (confirmOpen) {
+  if (claimOpen) {
+    button(14, 140, "Close", false);
+    button(166, 140, "Next", false);
+  } else if (setupActive()) {
+    bool primary;
+    const char *label = setupButton(primary);
+    button(14, 140, label, primary);
+    button(166, 140, "Next", false);
+  } else if (confirmOpen) {
     drawConfirm();
     button(14, 140, "Cancel", false);
     button(166, 140, "Start", true);
@@ -290,9 +402,23 @@ static void startClean() {
   showToast(radioSend(NX_CMD_CLEAN_NOW) ? "Sent. Waiting for the dock..." : "Dock not found");
 }
 
-void uiNextScreen() { screen = (Screen)((screen + 1) % SCR_COUNT); dirty = true; }
+void uiNextScreen() { claimOpen = false; screen = (Screen)((screen + 1) % SCR_COUNT); dirty = true; }
+
+// The left button on the Setup screen.
+static void setupAction() {
+  if (!radioPaired()) {
+    PairState ps = radioPairState();
+    if (ps != PAIR_HELLO && ps != PAIR_CONFIRM) radioStartPairing();
+  } else if (radioSend(NX_CMD_GET_CLAIM)) {
+    claimAskedAt = millis();
+    showToast("Asking the cloud for a code...");
+  } else showToast("Dock not in range");
+  dirty = true;
+}
 
 void uiCleanButton() {
+  if (claimOpen) { claimOpen = false; dirty = true; return; }
+  if (setupActive()) { setupAction(); return; }
   NxStatusPacket s = radioStatus();
   bool cleaning = radioHaveStatus() && s.robotState != NX_R_DOCKED && s.robotState != NX_R_FAULT;
   if (confirmOpen) startClean();
@@ -302,7 +428,9 @@ void uiCleanButton() {
 }
 
 void uiModeButton() {
-  if (confirmOpen) confirmOpen = false; else uiNextScreen();
+  if (claimOpen) claimOpen = false;
+  else if (confirmOpen) confirmOpen = false;
+  else uiNextScreen();
   dirty = true;
 }
 
@@ -349,7 +477,7 @@ void uiTick() {
   if (now - lastTouch > 250 && tft.getTouch(&tx, &ty)) {
     lastTouch = now;
     if (inRect(tx, ty, 14, BTN_Y, 140, BTN_H)) {
-      if (confirmOpen) confirmOpen = false; else uiCleanButton();
+      if (confirmOpen) confirmOpen = false; else uiCleanButton();   // also Pair / Add to web / Close
     } else if (inRect(tx, ty, 166, BTN_Y, 140, BTN_H)) {
       if (confirmOpen) startClean(); else uiNextScreen();
     } else if (!confirmOpen) {
@@ -361,6 +489,19 @@ void uiTick() {
 
   NxAckPacket a;
   if (radioTakeAck(a)) showToast(a.reason[0] ? a.reason : (a.accepted ? "Done" : "Refused"));
+  NxClaimPacket c;
+  if (radioTakeClaim(c)) {
+    if (c.ok) { claimPkt = c; claimOpen = true; claimAt = now; toastUntil = 0; }
+    else showToast(c.message[0] ? c.message : "No code: try again");
+    dirty = true;
+  }
+  if (claimAskedAt && now - claimAskedAt > 12000 && !claimOpen) { claimAskedAt = 0; }
+  if (claimOpen && now - claimAt > (uint32_t)claimPkt.expiresS * 1000UL) { claimOpen = false; dirty = true; }
+  static PairState lastPs = PAIR_IDLE;
+  if (radioPairState() != lastPs) {
+    lastPs = radioPairState(); dirty = true;
+    if (lastPs == PAIR_OK) { screen = SCR_SETUP; showToast("Paired with the dock"); }
+  }
   if (toastUntil && now > toastUntil) { toastUntil = 0; dirty = true; }
 
   // Status arrives every 2 s; redraw at most 4 times a second.
