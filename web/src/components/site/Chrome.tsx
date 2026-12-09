@@ -21,6 +21,15 @@ export function Header() {
   const menu = useRef<HTMLDetailsElement>(null);
   // Close the small-screen menu after navigating.
   useEffect(() => { if (menu.current) menu.current.open = false; }, [path]);
+  // Escape closes it and puts focus back on the button.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const m = menu.current;
+      if (e.key === "Escape" && m?.open) { m.open = false; m.querySelector("summary")?.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const links = NAV.map((n) => (
     <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>{n.label}</Link>
   ));
@@ -33,7 +42,7 @@ export function Header() {
           <Link href="/console" className="btn btn-quiet">Demo console</Link>
           <Link href="/pilot" className="btn btn-primary">Plan a pilot</Link>
         </div>
-        <details className={s.menu} ref={menu}>
+        <details className={s.menu} ref={menu} data-menu>
           <summary aria-label="Menu"><span className={s.burger} aria-hidden /><span className={s.menuLabel}>Menu</span></summary>
           <nav className={s.sheet} aria-label="Main, small screens">
             {links}
@@ -67,6 +76,9 @@ export function Footer() {
           <Link href="/console">Demo console</Link>
           <Link href="/about">Team</Link>
         </nav>
+        <p className={s.fBase}>
+          <span>© {new Date().getFullYear()} Team Nexify</span>
+        </p>
       </div>
     </footer>
   );

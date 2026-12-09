@@ -37,7 +37,7 @@ const S: Scenario[] = [
     layers: ["ok", "ok", "ok", "off", "ok"], why: "Only the forecast disagrees. Sky data confirms trends; it never overrules two cells on the roof." },
 ];
 
-const LAYER_NAMES = ["Clean cell", "Twin cell", "Dust sensor", "Sky data", "Panel output"];
+const LAYER_NAMES = ["Clean cell", "Twin cell", "Dust sensor", "Sky data", "Main panel"];
 const STANCE_WORD: Record<Stance, string> = { ok: "Normal", low: "Low", high: "High", off: "Ignored" };
 
 // Geometry of the drawing (viewBox 0 0 1200 902), from the same camera as the trace.
