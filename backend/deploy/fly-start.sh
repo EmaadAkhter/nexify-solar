@@ -2,9 +2,11 @@
 # Fly.io entry: NATS JetStream and the Nexify API on one machine.
 # JetStream keeps its files on the Fly volume mounted at /data, so queued
 # telemetry and commands survive restarts and deploys.
+# NATS_DIR moves it elsewhere (Hugging Face Spaces has no volume: /tmp/nats).
 set -e
-mkdir -p /data/nats
-nats-server -js -sd /data/nats -a 127.0.0.1 -p 4222 &
+dir="${NATS_DIR:-/data/nats}"
+mkdir -p "$dir"
+nats-server -js -sd "$dir" -a 127.0.0.1 -p 4222 &
 nats=$!
 nexify-api &
 api=$!
