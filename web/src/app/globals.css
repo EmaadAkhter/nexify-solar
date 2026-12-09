@@ -90,26 +90,26 @@
   --dur-3: 900ms;
 }
 
-/* Dark (console). Selected steps, validated against --night. */
+/* Dark (console): warm charcoal, same accent as the website. */
 .console {
-  --paper: #0b1531;
-  --paper-2: #11204a;
-  --paper-3: #18295a;
-  --ink: #e8ecf5;
-  --ink-2: #a3b0cc;
-  --ink-3: #7c89a8;
-  --line: #24376b;
-  --busbar: #3a4f86;
+  --paper: #1c1a17;
+  --paper-2: #26231f;
+  --paper-3: #312d28;
+  --ink: #f3efe6;
+  --ink-2: #c4bcad;
+  --ink-3: #a0988a;
+  --line: #3a3630;
+  --busbar: #4d4840;
   --sun: #f5b83a;
   --sun-ink: #f5b83a;
   --c-cloud: #338ced;
   --c-dust: #d28e05;
   --c-shade: #9887ef;
   --c-wiring: #eb6263;
-  --c-unexplained: #6b7794;
+  --c-unexplained: #857e72;
   --v-healthy: #3cc48f;
   --v-ref: #f28e40;
-  --v-quiet: #8390b0;
+  --v-quiet: #9a9283;
   color-scheme: dark;
 }
 

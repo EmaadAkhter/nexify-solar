@@ -27,7 +27,6 @@ export default async function TeamPage() {
 
   return (
     <div className={s.formPage} style={{ maxWidth: 820 }}>
-      <p className={s.eyebrow}>Team</p>
       <h1>{org ? org.name : "Your team"}</h1>
       <p className={s.formLede}>
         {org ? `You are ${org.role === "admin" || org.role === "owner" ? "an" : "a"} ${org.role} here. Everyone below sees this organisation's sites and docks.`

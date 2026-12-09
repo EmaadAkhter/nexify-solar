@@ -106,7 +106,6 @@ export function FleetView({ sites: initial }: { sites: SiteSummary[] }) {
   return (
     <>
       <div className={s.fleetHead}>
-        <p className={s.eyebrow}>Fleet, today</p>
         <h1>{!sites.length ? "No sites yet" : attention.length ? `${attention.length} of ${sites.length} sites need something today` : `All ${sites.length} sites are fine`}</h1>
         {sites.length > 0 && (
           <p className={s.fleetSum}>

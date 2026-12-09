@@ -20,7 +20,6 @@ export default async function AddPage({ searchParams }: { searchParams: Promise<
   const sites = apiConfigured() ? (await getFleet({ who })).filter((x) => (accountsEnabled() ? x.own : x.live)).map((x) => ({ id: x.id, name: `${x.name}${x.city ? `, ${x.city}` : ""}` })) : [];
   return (
     <div className={s.formPage}>
-      <p className={s.eyebrow}>Add device</p>
       <h1>Add a dock{v?.org ? ` to ${v.org.name}` : ""}</h1>
       <p className={s.formLede}>
         On the control box, open <b>Setup</b> and tap <b>Add to web</b>. Scan the QR code it shows, or type the 8-character code here.

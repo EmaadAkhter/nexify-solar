@@ -18,7 +18,7 @@ export function SunClock({ cells, dayLabels }: { cells: SunClockCell[]; dayLabel
   const [hv, setHv] = useState<SunClockCell | null>(null);
   const days = useMemo(() => Array.from(new Set(cells.map((c) => c.day))).sort((a, b) => a - b), [cells]);
   const ringW = (R1 - R0) / Math.max(1, days.length);
-  const color = scaleLinear<string>().domain([0, 4, 20]).range(["#18295a", "#3b5293", "#f1f3f9"]).clamp(true);
+  const color = scaleLinear<string>().domain([0, 4, 20]).range(["#2b2824", "#7a6a4f", "#f3efe6"]).clamp(true);
   const ang = (h: number) => -Math.PI / 2 + ((h - H0) / (H1 - H0)) * Math.PI;   // d3 arcs: 0 = up
   const mk = arc();
 
