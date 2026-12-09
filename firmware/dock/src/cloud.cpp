@@ -23,7 +23,8 @@
 #define SETUP_AP_PASSWORD "nexify2026"
 #endif
 
-#define FW_VERSION "0.2.0"
+#include "version.h"
+#include "ota.h"
 
 static std::vector<String> pending;          // in RAM, not yet sent
 static const size_t PENDING_MAX = 40;
@@ -97,6 +98,12 @@ static void appendToDisk(const std::vector<String> &lines) {
   f.close();
 }
 
+// Before a restart: keep what is in RAM.
+void cloudSaveQueue() {
+  appendToDisk(pending);
+  pending.clear();
+}
+
 void cloudQueue(const String &line) {
   pending.push_back(line);
   if (pending.size() >= PENDING_MAX) { appendToDisk(pending); pending.clear(); }
@@ -134,12 +141,16 @@ static int request(const char *path, const String &body, String *reply = nullptr
   return code;
 }
 
-// The Rust API's reply can carry console commands: {"commands":[{"id","kind"}]}.
+// The Rust API's reply can carry console commands, {"commands":[{"id","kind"}]},
+// and a firmware update, {"ota":{"version","size","sha256","path"}}.
 static void handleReply(const String &reply) {
-  if (reply.indexOf("\"commands\"") < 0) return;
+  bool cmds = reply.indexOf("\"commands\":[{") >= 0;
+  bool ota = reply.indexOf("\"ota\":{") >= 0;
+  if (!cmds && !ota) return;
   JsonDocument filter;
   filter["commands"][0]["id"] = true;
   filter["commands"][0]["kind"] = true;
+  filter["ota"] = true;
   JsonDocument d;
   if (deserializeJson(d, reply, DeserializationOption::Filter(filter))) return;
   for (JsonObject c : d["commands"].as<JsonArray>()) {
@@ -147,6 +158,8 @@ static void handleReply(const String &reply) {
     const char *kind = c["kind"] | "";
     if (*id && *kind) appHandleCommand(id, kind);
   }
+  JsonObject o = d["ota"];
+  if (!o.isNull()) otaOffer(o["version"] | "", o["path"] | "", o["size"] | 0u, o["sha256"] | "");
 }
 
 static bool post(const String &body, uint16_t timeoutMs = 8000) {
@@ -154,7 +167,7 @@ static bool post(const String &body, uint16_t timeoutMs = 8000) {
   String reply;
   int code = request(identityHasV2Key() ? "/v1/ingest" : "/api/ingest", body, &reply, timeoutMs);
   if (code < 200 || code >= 300) Serial.printf("[cloud] upload failed: HTTP %d\n", code);
-  else handleReply(reply);
+  else { handleReply(reply); otaConfirm(); }
   return code >= 200 && code < 300;
 }
 

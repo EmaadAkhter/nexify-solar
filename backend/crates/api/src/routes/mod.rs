@@ -1,5 +1,6 @@
 mod accounts;
 mod edit;
+mod firmware;
 mod ingest;
 mod pairing;
 mod sites;
@@ -57,6 +58,18 @@ pub fn router(app: AppState) -> Router {
             "/v1/devices/{id}/commands/{cmd}/cancel",
             post(edit::cancel_command),
         )
+        .route("/v1/firmware", get(firmware::list))
+        .route(
+            "/v1/firmware/{kind}/{version}",
+            post(firmware::upload)
+                .delete(firmware::remove)
+                .layer(DefaultBodyLimit::max(domain::firmware::MAX_IMAGE + 4096)),
+        )
+        .route(
+            "/v1/devices/{id}/firmware",
+            post(firmware::start).delete(firmware::cancel),
+        )
+        .route("/v1/device/firmware/{version}", get(firmware::download))
         .route("/v1/stream", get(stream::sse))
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .layer(CorsLayer::permissive())

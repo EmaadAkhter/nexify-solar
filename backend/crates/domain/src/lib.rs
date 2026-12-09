@@ -4,6 +4,7 @@
 
 pub mod account;
 pub mod auth;
+pub mod firmware;
 pub mod loss;
 pub mod model;
 pub mod subjects;

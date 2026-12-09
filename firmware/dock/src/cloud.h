@@ -17,6 +17,7 @@
 void cloudBegin();                 // Wi-Fi (setup portal if needed), NTP, LittleFS
 void cloudTick();                  // call from loop(); while the robot moves only a short poll for "stop"
 void cloudQueue(const String &jsonLine);   // one item: {"k":"r"|"s"|"e", ...}
+void cloudSaveQueue();             // write the RAM queue to flash (before a restart)
 bool cloudWifiUp();
 bool cloudTimeOk();
 bool cloudLastUploadOk();

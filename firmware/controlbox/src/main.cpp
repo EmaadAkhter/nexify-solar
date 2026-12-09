@@ -13,6 +13,7 @@
 
 struct Button {
   uint8_t pin; bool last = true; uint32_t changedAt = 0;
+  explicit Button(uint8_t p) : pin(p) {}   // the toolchain is C++11: no aggregate init with defaults
   // true once per press (falling edge, 40 ms debounce)
   bool pressed() {
     bool now = digitalRead(pin);

@@ -139,6 +139,48 @@ def main():
     s, r = call(api, "GET", f"/v1/sites/{site}?day=2001-01-01", headers=console)
     print("day out of range ->", s); assert s == 400
 
+    # Firmware update: upload a build, roll it out, the dock is offered it in
+    # its upload reply, downloads it (signed GET), installs and comes back on it.
+    ver = "9.%d.0" % random.randint(0, 99999)
+    image = bytes([0xE9]) + bytes(random.getrandbits(8) for _ in range(70000))
+    prov = {"authorization": "Bearer " + a.provision_token, "content-type": "application/octet-stream"}
+    s, r = call(api, "POST", f"/v1/firmware/dock/{ver}?notes=script", image, prov)
+    print("upload firmware", s); assert s == 200 and r["release"]["sha256"] == hashlib.sha256(image).hexdigest()
+    s, r = call(api, "POST", "/v1/firmware/dock/1.0.0", b"not an image" * 100, prov)
+    print("upload junk ->", s); assert s == 400
+    s, r = call(api, "POST", f"/v1/devices/{dev}/firmware", {"version": "0.0.1"}, console)
+    print("roll out missing build ->", s); assert s == 404
+    s, r = call(api, "POST", f"/v1/devices/{dev}/firmware", {"version": ver, "by": "sim"}, console)
+    print("roll out", s, r["rollout"]["status"]); assert s == 200 and r["rollout"]["status"] == "pending"
+    s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": "2.0.0-sim", "items": []})
+    print("upload reply ota", r["ota"]); assert r["ota"]["version"] == ver and r["ota"]["size"] == len(image)
+    ts = str(int(time.time()))
+    sig = hmac.new(key.encode(), f"{ts}.".encode(), hashlib.sha256).hexdigest()
+    req = urllib.request.Request(api + r["ota"]["path"], headers={"x-device-id": dev, "x-ts": ts, "x-sig": sig})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        got = resp.read(); sha_hdr = resp.headers["x-sha256"]
+    print("download", len(got)); assert got == image and sha_hdr == hashlib.sha256(image).hexdigest()
+    req = urllib.request.Request(api + r["ota"]["path"], headers={"x-device-id": dev, "x-ts": ts, "x-sig": "0" * 64})
+    try:
+        urllib.request.urlopen(req, timeout=30); assert False, "unsigned download must fail"
+    except urllib.error.HTTPError as e:
+        print("download bad signature ->", e.code); assert e.code == 401
+    t = int(time.time())
+    s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": ver, "items": [
+        {"k": "e", "t": t, "type": "ota", "data": {"version": ver, "status": "installed"}},
+        {"k": "e", "t": t + 1, "type": "boot", "data": {"reason": "ota"}}]})
+    assert s == 200 and r["ota"] is None
+    for _ in range(20):
+        time.sleep(0.5)
+        s, r = call(api, "GET", "/v1/firmware", headers=console)
+        ro = next(x for x in r["rollouts"] if x["deviceId"] == dev)
+        if ro["status"] == "done":
+            break
+    print("rollout status", ro["status"]); assert ro["status"] == "done"
+    s, r = call(api, "POST", f"/v1/devices/{dev}/firmware", {"version": ver}, console)
+    print("roll out same version ->", s); assert s == 400
+    s, _ = call(api, "DELETE", f"/v1/firmware/dock/{ver}", headers=prov); assert s == 200
+
     # Remove the device: it leaves the site and can be claimed again.
     s, r = call(api, "DELETE", f"/v1/devices/{dev}", headers=console)
     print("remove device", s); assert s == 200

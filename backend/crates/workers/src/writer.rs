@@ -64,6 +64,9 @@ pub async fn handle(ctx: &Ctx, tel: &Telemetry) -> Result<()> {
             if e.kind == "command" {
                 record_command(ctx, dev, e).await?;
             }
+            if e.kind == "ota" {
+                record_ota(ctx, dev, e).await?;
+            }
             if e.kind == "boot"
                 && let Some(fw) = &tel.fw
             {
@@ -130,4 +133,45 @@ async fn record_command(ctx: &Ctx, dock: &str, e: &domain::DeviceEvent) -> Resul
     };
     let result: String = s("result").chars().take(200).collect();
     ctx.store.command_done(dock, id, status, &result).await
+}
+
+/// The dock reports on a firmware update:
+/// `{"type":"ota","data":{"version":"0.3.0","status":"installed|failed|rolled_back","detail":"..."}}`
+/// A failure puts the rollout back to pending (the dock retries on a later
+/// upload) until it has failed [`domain::firmware::MAX_ATTEMPTS`] times.
+async fn record_ota(ctx: &Ctx, dock: &str, e: &domain::DeviceEvent) -> Result<()> {
+    let s = |k: &str| e.data.get(k).and_then(|v| v.as_str()).unwrap_or("");
+    let version = s("version");
+    let detail: String = s("detail").chars().take(200).collect();
+    let detail = (!detail.is_empty()).then_some(detail.as_str());
+    match s("status") {
+        "installed" => {
+            ctx.store
+                .rollout_status(dock, version, "installed", detail, false)
+                .await?;
+        }
+        "failed" => {
+            let attempts = ctx
+                .store
+                .rollout(dock)
+                .await?
+                .filter(|r| r.version == version)
+                .map_or(0, |r| r.attempts);
+            let next = if attempts + 1 >= domain::firmware::MAX_ATTEMPTS {
+                "failed"
+            } else {
+                "pending"
+            };
+            ctx.store
+                .rollout_status(dock, version, next, detail, true)
+                .await?;
+        }
+        "rolled_back" => {
+            ctx.store
+                .rollout_status(dock, version, "rolled_back", detail, true)
+                .await?;
+        }
+        _ => {}
+    }
+    Ok(())
 }

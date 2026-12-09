@@ -42,7 +42,6 @@ async fn main() -> Result<()> {
             .context("ROLLUP_FLUSH_MS")?,
         simulator: matches!(env("SIMULATOR", "off").as_str(), "on" | "1" | "true"),
         sim_org: std::env::var("CONSOLE_ORG").ok().filter(|s| !s.is_empty()),
-        ..Default::default()
     });
 
     let store = store::Store::connect(&db_url, migrations.as_deref()).await?;
