@@ -123,7 +123,7 @@ export default async function SitePage({ params, searchParams }: {
         <section className={s.panel} id="history">
           <div className={s.panelHead}>
             <h2>I–V history, {site.ivHistory.length} days to {label === "Today" ? "today" : label}</h2>
-            <p>One sweep a day, side by side. Dust lowers the whole edge, a shadow cuts a step, a bad connector softens the knee. Drag to turn it.</p>
+            <p>One sweep a day, side by side. Dust lowers the whole edge, a shadow cuts a step, a bad connector softens the knee.</p>
           </div>
           <IvHistory days={site.ivHistory} />
         </section>

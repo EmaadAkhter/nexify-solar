@@ -10,6 +10,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/how-it-works" },
 };
 
+const HEAD = ["Situation", "Clean cell", "Twin cell", "Dust sensor", "Sky data", "Main panel", "Verdict and action"];
+
 const TABLE = [
   ["Passing cloud", "Low", "Low", "Clean", "Low", "Low", "Cloud: no action"],
   ["Panels dusty", "Normal", "Low", "Dusty", "Normal", "Low", "Dust: clean at dusk"],
@@ -70,10 +72,10 @@ export default function HowItWorks() {
           <h2>The decision table</h2>
           <p>The firmware runs these rules on the device, so the robot and the alerts keep working when the internet is down.</p>
         </div>
-        <div className={s.tableWrap} tabIndex={0} role="region" aria-label="Decision table, scrolls sideways">
-          <table className={s.table}>
-            <thead><tr><th>Situation</th><th>Clean cell</th><th>Twin cell</th><th>Dust sensor</th><th>Sky data</th><th>Main panel</th><th>Verdict and action</th></tr></thead>
-            <tbody>{TABLE.map((r) => <tr key={r[0]}>{r.map((c, k) => k === 0 ? <th key={k} scope="row">{c}</th> : <td key={k}>{c}</td>)}</tr>)}</tbody>
+        <div className={s.tableWrap} tabIndex={0} role="region" aria-label="Decision table">
+          <table className={`${s.table} ${s.stack}`}>
+            <thead><tr>{HEAD.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+            <tbody>{TABLE.map((r) => <tr key={r[0]}>{r.map((c, k) => k === 0 ? <th key={k} scope="row">{c}</th> : <td key={k} data-label={HEAD[k]} className={k === r.length - 1 ? s.stackLast : undefined}>{c}</td>)}</tr>)}</tbody>
           </table>
         </div>
       </section>

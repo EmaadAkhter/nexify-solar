@@ -136,11 +136,12 @@
 .figure { margin: 0; position: relative; }
 .svg { width: 100%; height: auto; overflow: visible; touch-action: none; }
 .grid { stroke: var(--line); stroke-width: 1; }
-.axis { fill: var(--ink-3); font-size: 12px; font-family: var(--font); }
-.lbl { fill: var(--ink-2); font-size: 12.5px; font-family: var(--font); }
-.lblVal { fill: var(--ink); font-size: 13px; font-weight: 600; font-family: var(--font); }
+.axis { fill: var(--ink-3); font-size: calc(12px * var(--k, 1)); font-family: var(--font); }
+.lbl { fill: var(--ink-2); font-size: calc(12.5px * var(--k, 1)); font-family: var(--font); }
+.lblVal { fill: var(--ink); font-size: calc(13px * var(--k, 1)); font-weight: 600; font-family: var(--font); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink-2); margin-top: 8px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend b { color: var(--ink); font-weight: 600; }
 .legend i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
 .legend .dash { height: 0; border-top: 2px dashed var(--sun); width: 18px; border-radius: 0; }
 .legend .dashGrey { height: 0; border-top: 2px dashed var(--ink-3); width: 18px; border-radius: 0; }
@@ -293,6 +294,8 @@ a.row:focus-visible { outline-offset: -3px; }
 .ivWrap { display: grid; gap: 14px; }
 .ivStage { position: relative; height: 380px; background: #181613; cursor: grab; touch-action: none; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
 .ivStage:active { cursor: grabbing; }
+.ivStage[data-flat] { cursor: default; touch-action: auto; height: auto; aspect-ratio: 560 / 340; max-height: 380px; }
+.ridge { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ivLoading { position: absolute; inset: 0; }
 .ivAxis { position: absolute; font-size: 12px; color: #c8c1b3; pointer-events: none; }
 .ivControls { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: center; }
@@ -457,3 +460,11 @@ a.row:focus-visible { outline-offset: -3px; }
 }
 .alertText:focus-visible { outline: 2px solid var(--sun); outline-offset: 1px; }
 .alertText:disabled { opacity: 0.55; }
+
+/* Phones: the cause filters sit in one row that scrolls sideways, so the list starts on the first screen. */
+@media (max-width: 640px) {
+  .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .filters::-webkit-scrollbar { display: none; }
+  .filters button { flex: none; }
+}

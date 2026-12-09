@@ -9,6 +9,7 @@ import { area, curveMonotoneX, line } from "d3-shape";
 import type { RiverBucket } from "@/lib/types";
 import { kwh, power, time } from "@/lib/format";
 import s from "./console.module.css";
+import { useFit } from "./useFit";
 
 const LAYERS = [
   { key: "actual", label: "Made", color: "var(--river-actual)" },
@@ -20,13 +21,22 @@ const LAYERS = [
 ] as const;
 type Key = (typeof LAYERS)[number]["key"];
 
-const W = 960, H = 320, M = { t: 16, r: 150, b: 30, l: 52 };
+const WIDE = 960, H = 320;
+const M_WIDE = { t: 16, r: 150, b: 30, l: 52 };
+const M_NARROW = { t: 16, r: 10, b: 30, l: 40 };
 
 export function LossRiver({ data, totals, unit, tariff }: {
   data: RiverBucket[]; totals: Record<Key, number>; unit: "W" | "kW"; tariff: number;
 }) {
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
+  // On a phone the chart is drawn at its real width (labels stay 12 px) and the
+  // totals move from the right edge into the legend.
+  const box = useRef<HTMLElement>(null);
+  const fit = useFit(box, WIDE);
+  const narrow = fit.width > 0 && fit.width < 600;
+  const W = narrow ? Math.max(300, fit.width) : WIDE;
+  const M = narrow ? M_NARROW : M_WIDE;
 
   const { x, y, stacks, expected } = useMemo(() => {
     const t0 = data[0]?.t ?? Date.now(), t1 = data[data.length - 1]?.t ?? Date.now() + 1;
@@ -42,13 +52,13 @@ export function LossRiver({ data, totals, unit, tariff }: {
     const expected = line<RiverBucket>().x((d) => x(d.t))
       .y((d) => y(d.actual + d.wiring + d.shade + d.dust + d.unexplained)).curve(curveMonotoneX)(data) ?? "";
     return { x, y, stacks, expected };
-  }, [data]);
+  }, [data, W, M]);
 
   if (data.length < 2) return <p className={s.empty}>No daylight readings yet today. The river fills in from sunrise.</p>;
 
   const scale = unit === "kW" ? 1000 : 1;
   const ticks = y.ticks(4);
-  const xticks = x.ticks(6);
+  const xticks = x.ticks(narrow ? 4 : 6);
   const h = hover != null ? data[hover] : null;
 
   // Direct labels at the right edge, spread so they never collide.
@@ -67,7 +77,7 @@ export function LossRiver({ data, totals, unit, tariff }: {
   }
 
   return (
-    <figure className={s.figure}>
+    <figure className={s.figure} ref={box}>
       <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className={s.svg} onPointerMove={onMove} onPointerLeave={() => setHover(null)}
         role="img" aria-label="Energy made and lost today, by cause">
         {ticks.map((t) => (
@@ -84,7 +94,7 @@ export function LossRiver({ data, totals, unit, tariff }: {
         ))}
         {stacks.map((l) => <path key={l.key} d={l.d} fill={l.color} stroke="var(--paper-2)" strokeWidth={1} />)}
         <path d={expected} fill="none" stroke="var(--sun)" strokeWidth={2} strokeDasharray="5 4" />
-        {shown.map((l, k) => (
+        {!narrow && shown.map((l, k) => (
           <g key={l.key}>
             <line x1={W - M.r + 4} x2={W - M.r + 12} y1={l.mid(lastD)} y2={labelY[k]} stroke={l.color} strokeWidth={2} />
             <text x={W - M.r + 16} y={labelY[k] - 2} className={s.lbl}>{l.label}</text>
@@ -110,9 +120,9 @@ export function LossRiver({ data, totals, unit, tariff }: {
         </div>
       )}
       <figcaption className={s.legend}>
-        <span><i style={{ background: "var(--river-actual)" }} />Made</span>
+        <span><i style={{ background: "var(--river-actual)" }} />Made{narrow ? <b>{kwh(totals.actual)}</b> : null}</span>
         <span><i className={s.dash} />Expected from today&apos;s sunlight</span>
-        {LAYERS.slice(1).map((l) => <span key={l.key}><i style={{ background: l.color }} />{l.label}</span>)}
+        {LAYERS.slice(1).map((l) => <span key={l.key}><i style={{ background: l.color }} />{l.label}{narrow && totals[l.key] > 0.005 * (totals.actual + 1e-9) ? <b>{kwh(totals[l.key])}</b> : null}</span>)}
       </figcaption>
     </figure>
   );
