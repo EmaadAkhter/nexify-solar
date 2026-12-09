@@ -94,17 +94,52 @@ export function FleetView({ sites: initial }: { sites: SiteSummary[] }) {
   const dust = sites.filter((x) => x.verdict === "dust" && x.action === "clean_scheduled").length;
   const visits = sites.filter((x) => x.action === "call_installer" || x.action === "check_shade").length;
 
+  const made = sites.reduce((a, x) => a + x.kwhToday, 0);
+  const liveN = sites.filter((x) => x.live).length;
+  // The fleet's make-up by verdict, worst first, for the cause bar.
+  const order = Object.keys(VERDICT) as Verdict[];
+  const mix = order
+    .map((v) => ({ v, n: sites.filter((x) => x.verdict === v).length }))
+    .filter((m) => m.n)
+    .sort((a, b) => Number(needsAttention(b.v)) - Number(needsAttention(a.v)) || b.n - a.n);
+
   return (
     <>
       <div className={s.fleetHead}>
-        <div>
-          <h1>{attention.length ? `${attention.length} of ${sites.length} sites need something today` : `All ${sites.length} sites are fine`}</h1>
+        <p className={s.eyebrow}>Fleet, today</p>
+        <h1>{!sites.length ? "No sites yet" : attention.length ? `${attention.length} of ${sites.length} sites need something today` : `All ${sites.length} sites are fine`}</h1>
+        {sites.length > 0 && (
           <p className={s.fleetSum}>
             Faults are costing {inr(lost)} a day across the fleet. {dust ? `${dust} dusty site${dust > 1 ? "s" : ""} will be cleaned at dusk, ` : ""}
             {visits ? `${visits} need${visits === 1 ? "s" : ""} a person: a technician visit or a look for new shade.` : "No site needs a visit."}
           </p>
-        </div>
+        )}
       </div>
+
+      {sites.length > 0 && (
+        <>
+          <dl className={s.tiles}>
+            <div className={s.tile}><dt>Sites</dt><dd>{sites.length}</dd><dd className={s.tileSub}>{liveN ? `${liveN} live device${liveN > 1 ? "s" : ""}` : "all simulated"}</dd></div>
+            <div className={s.tile} data-tone={attention.length ? "alert" : "ok"}><dt>Need you</dt><dd>{attention.length}</dd><dd className={s.tileSub}>{attention.length ? "dust, shade or wiring" : "nothing to do"}</dd></div>
+            <div className={s.tile} data-tone={lost >= 1 ? "alert" : "ok"}><dt>Costing</dt><dd>{lost >= 1 ? inr(lost) : "₹0"}</dd><dd className={s.tileSub}>a day, if left</dd></div>
+            <div className={s.tile}><dt>Made today</dt><dd>{kwh(made)}</dd><dd className={s.tileSub}>across all sites</dd></div>
+          </dl>
+
+          <figure className={s.mix}>
+            <div className={s.mixBar} aria-hidden>
+              {mix.map((m) => <span key={m.v} style={{ flexGrow: m.n, ["--vc" as string]: VERDICT[m.v].color }} />)}
+            </div>
+            <figcaption className={s.mixKey}>
+              <span className="sr-only">Sites by verdict: </span>
+              {mix.map((m, i) => (
+                <span key={m.v} style={{ ["--vc" as string]: VERDICT[m.v].color }}>
+                  <i aria-hidden />{VERDICT[m.v].short} <b>{m.n}</b>{i < mix.length - 1 && <span className="sr-only">,</span>}
+                </span>
+              ))}
+            </figcaption>
+          </figure>
+        </>
+      )}
 
       <div className={s.toolbar}>
         <label className={s.search}>
@@ -130,10 +165,10 @@ export function FleetView({ sites: initial }: { sites: SiteSummary[] }) {
         })}
       </div>
 
-      <ul className={s.rows} style={{ marginTop: 18 }} aria-live="polite" aria-relevant="text">
+      <ul className={s.rows} aria-live="polite" aria-relevant="text">
         <li className={`${s.row} ${s.rowsHead}`} aria-hidden>
           <span /><span>Site</span><span>Verdict</span><span className={s.rowNum}>Today</span>
-          <span className={s.rowNum}>Costing</span><span>What happens next</span>
+          <span className={s.rowNum}>Costing</span><span>What happens next</span><span />
         </li>
         {shown.map((x) => (
           <li key={x.id}>
@@ -158,10 +193,11 @@ export function FleetView({ sites: initial }: { sites: SiteSummary[] }) {
               <span className={s.rowNum}>{kwh(x.kwhToday)}<small>made</small></span>
               <span className={s.rowNum}>{x.inrLostPerDay >= 1 ? inr(x.inrLostPerDay) : "₹0"}<small>a day</small></span>
               <span className={s.rowAction}>{ACTION[x.action] ?? x.action}</span>
+              <span className={s.rowGo} aria-hidden>›</span>
             </Link>
           </li>
         ))}
-        {!shown.length && <li className={s.empty}>{needle ? `No site matches “${q}”.` : "No sites match this filter."}</li>}
+        {!shown.length && <li className={s.empty}>{!sites.length ? "Sites appear here once a dock is added." : needle ? `No site matches “${q}”.` : "No sites match this filter."}</li>}
       </ul>
     </>
   );

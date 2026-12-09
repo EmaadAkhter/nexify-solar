@@ -60,13 +60,24 @@ export default async function SitePage({ params, searchParams }: {
         {site.day && <DayPicker day={site.day} today={todayIst} />}
       </div>
 
+      <div className={s.siteBar}>
+      <nav className={s.sectionNav} aria-label="On this page">
+        <a href="#verdict">Verdict</a>
+        <a href="#energy">Energy</a>
+        <a href="#fingerprint">Fingerprint</a>
+        {site.ivHistory && site.ivHistory.length > 1 && <a href="#history">I–V history</a>}
+        <a href="#cases">Cases and robot</a>
+        {editable && site.devices && <a href="#devices">Devices</a>}
+        {site.attachments && site.attachments.length > 0 && <a href="#hardware">Hardware</a>}
+      </nav>
       {editable && (
         <div className={s.siteTools}>
           <SiteSettings id={site.id} name={site.name} city={site.city} systemKw={site.systemKw} tariff={site.tariff} lat={site.lat} lon={site.lon} />
         </div>
       )}
+      </div>
 
-      <section className={s.top}>
+      <section className={s.top} id="verdict" aria-label="Verdict">
         <div className={s.verdict}>
           <h1 className={s.verdictTitle}>{v.title}</h1>
           <p className={s.verdictReason}>{site.reason}</p>
@@ -80,7 +91,8 @@ export default async function SitePage({ params, searchParams }: {
             <div className={s.fact}><span className={s.factValue}>{kwh(site.kwhToday)}</span><span className={s.factLabel}>made {onDay}</span></div>
           </div>
         </div>
-        <div>
+        <div className={s.board}>
+          <h2 className={s.boardHead}>What the four layers say</h2>
           <Evidence witnesses={site.witnesses} />
           <p className={s.ruleNote}>
             {agreeing} of 4 layers agree. The panel is only blamed when two independent sunlight sources say the light was normal.
@@ -88,7 +100,7 @@ export default async function SitePage({ params, searchParams }: {
         </div>
       </section>
 
-      <section className={s.panel}>
+      <section className={s.panel} id="energy">
         <div className={s.panelHead}>
           <h2>{relative ? `Where ${label.toLowerCase()}’s energy went` : `Where the energy went on ${label}`}</h2>
           <p>Bottom band: what the panels made. Above it, what they should have made but didn&apos;t, by cause. Top: what a clear sky would have added.</p>
@@ -96,7 +108,7 @@ export default async function SitePage({ params, searchParams }: {
         <LossRiver data={site.river} totals={site.riverTotalsKwh} unit={site.unit} tariff={site.tariff} />
       </section>
 
-      <section className={`${s.panel} ${s.grid2}`}>
+      <section className={`${s.panel} ${s.grid2}`} id="fingerprint">
         <div>
           <div className={s.panelHead}><h2>I–V fingerprint</h2></div>
           <IvFingerprint sweep={site.sweep} baseline={site.baseline} />
@@ -108,7 +120,7 @@ export default async function SitePage({ params, searchParams }: {
       </section>
 
       {site.ivHistory && site.ivHistory.length > 1 && (
-        <section className={s.panel}>
+        <section className={s.panel} id="history">
           <div className={s.panelHead}>
             <h2>I–V history, {site.ivHistory.length} days to {label === "Today" ? "today" : label}</h2>
             <p>One sweep a day, side by side. Dust lowers the whole edge, a shadow cuts a step, a bad connector softens the knee. Drag to turn it.</p>
@@ -117,7 +129,7 @@ export default async function SitePage({ params, searchParams }: {
         </section>
       )}
 
-      <section className={`${s.panel} ${s.grid75}`}>
+      <section className={`${s.panel} ${s.grid75}`} id="cases">
         <div>
           <div className={s.panelHead}><h2>Case files</h2><p>Every diagnosis, what was done, and whether it worked.</p></div>
           <CaseFiles cases={site.cases} siteId={site.id} editable={operate} />
@@ -130,14 +142,14 @@ export default async function SitePage({ params, searchParams }: {
       </section>
 
       {editable && site.devices && (
-        <section className={s.panel}>
+        <section className={s.panel} id="devices">
           <div className={s.panelHead}><h2>Devices</h2><p>Rename a device, or take it off this site.</p></div>
           <DeviceList devices={site.devices} />
         </section>
       )}
 
       {site.attachments && site.attachments.length > 0 && (
-        <section className={s.panel}>
+        <section className={s.panel} id="hardware">
           <div className={s.panelHead}>
             <h2>Hardware</h2>
             <p>What {site.deviceId ?? "the dock"} reports is connected to it.</p>

@@ -20,6 +20,7 @@ export default async function AddPage({ searchParams }: { searchParams: Promise<
   const sites = apiConfigured() ? (await getFleet({ who })).filter((x) => (accountsEnabled() ? x.own : x.live)).map((x) => ({ id: x.id, name: `${x.name}${x.city ? `, ${x.city}` : ""}` })) : [];
   return (
     <div className={s.formPage}>
+      <p className={s.eyebrow}>Add device</p>
       <h1>Add a dock{v?.org ? ` to ${v.org.name}` : ""}</h1>
       <p className={s.formLede}>
         On the control box, open <b>Setup</b> and tap <b>Add to web</b>. Scan the QR code it shows, or type the 8-character code here.
@@ -28,7 +29,7 @@ export default async function AddPage({ searchParams }: { searchParams: Promise<
       {!apiConfigured() ? <p className={s.formError}>The live backend is not configured. Set NEXIFY_API_URL and NEXIFY_API_TOKEN (see web/README.md).</p>
         : accountsEnabled() && !v?.org ? <p className={s.notice}>You need an organisation to add a dock to. <Link href="/console/team">Create one</Link>, then scan the code again.</p>
         : !atLeast(role, "admin") ? <p className={s.notice}>Adding docks needs the admin role in {v?.org?.name ?? "this organisation"}. Ask an owner or admin on the <Link href="/console/team">Team page</Link>.</p>
-        : <AddDevice initialCode={code} sites={sites} />}
+        : <div className={s.pageCard}><AddDevice initialCode={code} sites={sites} /></div>}
     </div>
   );
 }

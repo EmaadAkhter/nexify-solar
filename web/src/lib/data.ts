@@ -233,9 +233,9 @@ async function apiDetail(id: string, day?: string, who?: Caller | null): Promise
 
 /**
  * The fleet.
- * * Rust API configured: the signed-in person's org sites (`who`), then the
- *   public demo sites (the simulator streams them through the same pipeline as
- *   a real dock, so they carry live: false). Signed-out visitors see only those.
+ * * Rust API configured: a signed-in person sees only their own org's sites.
+ *   The demo sites live in their own org (the demo account, CONSOLE_ORG on
+ *   the backend): signed-out visitors see those, read-only.
  * * Otherwise: Supabase live sites (signed in), then the in-browser demo fleet.
  */
 export async function getFleet(opts: { live?: boolean; who?: Caller | null } = {}): Promise<SiteSummary[]> {
@@ -244,12 +244,8 @@ export async function getFleet(opts: { live?: boolean; who?: Caller | null } = {
       console.error("[data] fleet unavailable:", e instanceof Error ? e.message : e);
       return [] as SiteSummary[];
     };
-    const [mine, demo] = await Promise.all([
-      opts.who ? apiSummaries(opts.who).catch(fail) : Promise.resolve([] as SiteSummary[]),
-      apiSummaries().then((all) => all.filter((x) => !x.live)).catch(fail),
-    ]);
-    const own = new Set(mine.map((x) => x.id));
-    return [...mine.map((x) => ({ ...x, own: true })), ...demo.filter((x) => !own.has(x.id))];
+    if (opts.who) return (await apiSummaries(opts.who).catch(fail)).map((x) => ({ ...x, own: true }));
+    return apiSummaries().then((all) => all.filter((x) => !x.live)).catch(fail);
   }
   const live = opts.live === false ? [] : await liveSummaries().catch((e) => {
     console.error("[data] live fleet unavailable:", e instanceof Error ? e.message : e);
