@@ -5,6 +5,7 @@
 #include <HTTPClient.h>
 #include <LittleFS.h>
 #include <ArduinoJson.h>
+#include "app.h"
 #include <time.h>
 #include <vector>
 #include "config.h"
@@ -29,7 +30,8 @@ static const size_t PENDING_MAX = 40;
 static const int CHUNK_LINES = 25;
 static bool fsOk = false;
 static bool lastOk = false;
-static uint32_t lastUpload = 0, lastSky = 0, lastWifiTry = 0, lastWhoami = 0;
+static uint32_t lastUpload = 0, lastSky = 0, lastWifiTry = 0, lastWhoami = 0, lastCmdPoll = 0;
+static const uint32_t CMD_POLL_MS = 10000;
 static bool claimed = false;
 
 // Sky data: hourly instant values for today and tomorrow.
@@ -102,7 +104,7 @@ void cloudQueue(const String &line) {
 
 // POST to the API, signed. Returns the HTTP status (negative on a network
 // error) and, if `reply` is given, the response body.
-static int request(const char *path, const String &body, String *reply = nullptr) {
+static int request(const char *path, const String &body, String *reply = nullptr, uint16_t timeoutMs = 8000) {
   const char *base = identityApiBase();
   if (!strlen(base) || !strlen(identityKey())) return -1;
   WiFiClientSecure client;
@@ -110,8 +112,8 @@ static int request(const char *path, const String &body, String *reply = nullptr
   // authenticates us. For production, pin the server's root CA here.
   client.setInsecure();
   HTTPClient http;
-  http.setTimeout(8000);
-  http.setConnectTimeout(5000);
+  http.setTimeout(timeoutMs);
+  http.setConnectTimeout(timeoutMs < 5000 ? timeoutMs : 5000);
   String url = String(base) + path;
   if (!http.begin(client, url)) return -1;
   http.addHeader("Content-Type", "application/json");
@@ -132,10 +134,27 @@ static int request(const char *path, const String &body, String *reply = nullptr
   return code;
 }
 
-static bool post(const String &body) {
+// The Rust API's reply can carry console commands: {"commands":[{"id","kind"}]}.
+static void handleReply(const String &reply) {
+  if (reply.indexOf("\"commands\"") < 0) return;
+  JsonDocument filter;
+  filter["commands"][0]["id"] = true;
+  filter["commands"][0]["kind"] = true;
+  JsonDocument d;
+  if (deserializeJson(d, reply, DeserializationOption::Filter(filter))) return;
+  for (JsonObject c : d["commands"].as<JsonArray>()) {
+    const char *id = c["id"] | "";
+    const char *kind = c["kind"] | "";
+    if (*id && *kind) appHandleCommand(id, kind);
+  }
+}
+
+static bool post(const String &body, uint16_t timeoutMs = 8000) {
   // v2 key → Rust API; v1 key → the old Next.js route.
-  int code = request(identityHasV2Key() ? "/v1/ingest" : "/api/ingest", body);
+  String reply;
+  int code = request(identityHasV2Key() ? "/v1/ingest" : "/api/ingest", body, &reply, timeoutMs);
   if (code < 200 || code >= 300) Serial.printf("[cloud] upload failed: HTTP %d\n", code);
+  else handleReply(reply);
   return code >= 200 && code < 300;
 }
 
@@ -229,8 +248,19 @@ bool skyOk() { return !isnan(skyIrradianceNow()); }
 
 void cloudTick() {
   uint32_t now = millis();
-  // Never block on the network while the carriage moves or a sweep runs.
-  if (robotBusy() || tracerBusy()) return;
+  if (tracerBusy()) return;
+  // While the carriage moves the robot task (higher priority) watches the
+  // limit switches, so the main loop may talk to the network, but only
+  // briefly: every 10 s, a short upload whose reply can carry "stop".
+  if (robotBusy()) {
+    if (cloudWifiUp() && identityHasV2Key() && now - lastCmdPoll > CMD_POLL_MS) {
+      lastCmdPoll = now; watchdogFeed();
+      std::vector<String> batch;
+      batch.swap(pending);
+      if (!post(wrap(batch), 2500)) for (auto &l : batch) pending.push_back(l);
+    }
+    return;
+  }
 
   if (!cloudWifiUp()) {
     if (now - lastWifiTry > 60000) { lastWifiTry = now; WiFi.reconnect(); }

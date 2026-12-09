@@ -62,7 +62,7 @@ static void run(String cmd) {
   else if (cmd == "read") { app.last = sensors.read(); appPrintStatus(Serial); }
   else if (cmd == "sweep") appRunSweep(true);
   else if (cmd == "clean") { appRequestClean("manual_console", &why); Serial.println(why); }
-  else if (cmd == "abort") { robotAbort(); Serial.println("aborting"); }
+  else if (cmd == "abort") { appAbortClean("Stopped from the serial console"); Serial.println("aborting"); }
   else if (cmd == "clear") { robotClearFault(); Serial.println("fault cleared"); }
   else if (cmd == "relay on") { relayToCapacitor(true); Serial.println("K1 → capacitor side (NO)"); }
   else if (cmd == "relay off") { relayToCapacitor(false); Serial.println("K1 → load (NC)"); }

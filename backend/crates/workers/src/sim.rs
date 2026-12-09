@@ -229,6 +229,9 @@ pub struct Dock {
     pub site: DemoSite,
     pub tz: i64,
     phase: i64,
+    /// Cleans started from the console, and stops (unix seconds).
+    pub manual: Vec<i64>,
+    pub aborts: Vec<i64>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -244,6 +247,8 @@ pub struct Losses {
 struct CleanRun {
     start: i64,
     misted: bool,
+    /// Stopped from the console: driving back to the dock.
+    homing: bool,
 }
 
 const CLEAN_HOUR: f64 = 18.0;
@@ -258,6 +263,8 @@ impl Dock {
             site,
             tz: tz_offset_min * 60,
             phase,
+            manual: vec![],
+            aborts: vec![],
         }
     }
 
@@ -283,8 +290,8 @@ impl Dock {
         }
     }
 
-    /// Start time of the last clean that began at or before `t`.
-    fn last_clean(&self, t: i64) -> i64 {
+    /// Start of the last scheduled clean at or before `t`.
+    fn sched_last(&self, t: i64) -> i64 {
         let (period, on, hour, _) = self.cycle();
         let d = self.day(t);
         let k = (d + self.phase).rem_euclid(period);
@@ -296,28 +303,97 @@ impl Dock {
         self.day_start(d - back) + (hour * 3600.0) as i64
     }
 
+    /// Start of the latest clean (scheduled or from the console) at or before `t`.
+    fn latest_start(&self, t: i64) -> i64 {
+        let m = self.manual.iter().copied().filter(|&m| m <= t).max();
+        self.sched_last(t).max(m.unwrap_or(i64::MIN))
+    }
+
+    fn run_len(&self, start: i64) -> i64 {
+        if self.manual.contains(&start) {
+            CLEAN_S
+        } else {
+            self.cycle().3
+        }
+    }
+
+    /// When the clean that began at `start` was stopped, if it was.
+    fn abort_of(&self, start: i64) -> Option<i64> {
+        let len = self.run_len(start);
+        self.aborts
+            .iter()
+            .copied()
+            .find(|&a| a >= start && a < start + len)
+    }
+
+    /// Start of the last clean that was not stopped part-way (in progress counts).
+    fn last_clean(&self, t: i64) -> i64 {
+        let mut s = self.latest_start(t);
+        for _ in 0..64 {
+            match self.abort_of(s) {
+                Some(a) if a <= t => s = self.latest_start(s - 1),
+                _ => break,
+            }
+        }
+        s
+    }
+
     fn clean_run(&self, t: i64) -> Option<CleanRun> {
         // Staff washes happen before sunrise matters; the dock only sees the result.
         let Cleaning::Robot { mist } = self.site.cleaning else {
             return None;
         };
-        let s = self.last_clean(t);
-        (t < s + CLEAN_S).then_some(CleanRun {
-            start: s,
-            misted: mist,
-        })
+        let s = self.latest_start(t);
+        if t >= s + self.run_len(s) {
+            return None;
+        }
+        match self.abort_of(s) {
+            Some(a) if a <= t => (t < a + 60).then_some(CleanRun {
+                start: s,
+                misted: mist,
+                homing: true,
+            }),
+            _ => Some(CleanRun {
+                start: s,
+                misted: mist,
+                homing: false,
+            }),
+        }
     }
 
     /// Dust loss fraction at `t` (0 right after a clean finishes).
     pub fn dust(&self, t: i64) -> f64 {
-        let (_, _, _, len) = self.cycle();
         let s = self.last_clean(t);
+        let len = self.run_len(s);
         if t < s + len {
             // Mid-clean: dust still on until the robot is back.
             let prev = self.last_clean(s - 1);
-            return self.site.soil_per_day * (s - prev - len) as f64 / 86400.0;
+            return self.site.soil_per_day * (s - prev - self.run_len(prev)).max(0) as f64
+                / 86400.0;
         }
         self.site.soil_per_day * (t - s - len) as f64 / 86400.0
+    }
+
+    /// A console command, as the dock's firmware would handle it.
+    /// Returns (status, result) for the `command` event.
+    pub fn apply(&mut self, kind: &str, now: i64) -> (&'static str, &'static str) {
+        if !matches!(self.site.cleaning, Cleaning::Robot { .. }) {
+            return ("failed", "This site has no cleaning robot.");
+        }
+        let running = self.clean_run(now).is_some_and(|r| !r.homing);
+        match kind {
+            "clean" if running => ("failed", "The robot is already cleaning."),
+            "clean" => {
+                self.manual.push(now);
+                ("done", "Robot started a clean.")
+            }
+            "stop" if running => {
+                self.aborts.push(now);
+                ("done", "Robot stopped and is going back to the dock.")
+            }
+            "stop" => ("failed", "The robot is already parked."),
+            _ => ("failed", "Unknown command."),
+        }
     }
 
     fn wiring_fault(&self, t: i64) -> bool {
@@ -383,7 +459,7 @@ impl Dock {
         l: &Losses,
         run: Option<CleanRun>,
     ) -> (Verdict, i32, &'static str) {
-        if run.is_some() {
+        if run.is_some_and(|r| !r.homing) {
             return (Verdict::Dust, 90, "cleaning");
         }
         if gc < 300.0 {
@@ -413,6 +489,9 @@ impl Dock {
 
     fn robot(&self, t: i64, run: Option<CleanRun>) -> &'static str {
         let Some(r) = run else { return "docked" };
+        if r.homing {
+            return "homing";
+        }
         let m = (t - r.start) / 60;
         match (m, r.misted) {
             (0..=3, _) => "dry_out",
@@ -532,38 +611,67 @@ impl Dock {
     /// Events that happen at fixed times in [t0, t1): cleans, recoveries, repairs.
     pub fn scheduled_events(&self, t0: i64, t1: i64) -> Vec<DeviceEvent> {
         let mut out = vec![];
-        let (period, on, hour, len) = self.cycle();
-        for d in self.day(t0)..=self.day(t1) {
-            let k = (d + self.phase).rem_euclid(period);
-            if k == on {
-                let s = self.day_start(d) + (hour * 3600.0) as i64;
-                let before = self.dust(s);
-                let (trigger, misted) = match self.site.cleaning {
-                    Cleaning::Robot { mist } => ("dust", mist),
-                    Cleaning::Staff { .. } => ("staff", true),
-                };
-                out.push(DeviceEvent {
-                    t: s,
-                    kind: "clean_start".into(),
-                    data: json!({ "trigger": trigger, "pr": round2(1.0 - before) }),
-                });
-                out.push(DeviceEvent {
-                    t: s + len,
-                    kind: "clean_done".into(),
-                    data: json!({ "duration_s": len, "misted": misted, "water_l": if misted { 0.6 } else { 0.0 } }),
-                });
-                // Next late morning with sun (same morning for staff washes).
-                let check = if hour < 9.0 {
-                    self.day_start(d) + 10 * 3600
-                } else {
-                    self.day_start(d + 1) + 10 * 3600
-                };
-                out.push(DeviceEvent {
-                    t: check,
-                    kind: "recovery".into(),
-                    data: json!({ "recovered": true, "pre_pr": round2(1.0 - before), "post_pr": round2(0.99 - self.dust(check)) }),
-                });
+        let (period, on, hour, _) = self.cycle();
+        let mut starts: Vec<(i64, bool)> = vec![];
+        for d in self.day(t0) - 1..=self.day(t1) {
+            if (d + self.phase).rem_euclid(period) == on {
+                starts.push((self.day_start(d) + (hour * 3600.0) as i64, false));
             }
+        }
+        starts.extend(self.manual.iter().map(|&m| (m, true)));
+        for (s, manual) in starts {
+            if s < t0 - 2 * 86400 || s >= t1 {
+                continue;
+            }
+            let len = self.run_len(s);
+            let before = self.dust(s);
+            let (trigger, misted) = match self.site.cleaning {
+                Cleaning::Robot { .. } if manual => {
+                    ("console", self.clean_run(s).is_some_and(|r| r.misted))
+                }
+                Cleaning::Robot { mist } => ("dust", mist),
+                Cleaning::Staff { .. } => ("staff", true),
+            };
+            out.push(DeviceEvent {
+                t: s,
+                kind: "clean_start".into(),
+                data: json!({ "trigger": trigger, "pr": round2(1.0 - before) }),
+            });
+            if let Some(a) = self.abort_of(s) {
+                out.push(DeviceEvent {
+                    t: a,
+                    kind: "clean_abort".into(),
+                    data: json!({ "reason": "Stopped from the console" }),
+                });
+                out.push(DeviceEvent {
+                    t: a + 60,
+                    kind: "clean_done".into(),
+                    data: json!({ "duration_s": a - s, "aborted": true, "misted": false }),
+                });
+                continue;
+            }
+            out.push(DeviceEvent {
+                t: s + len,
+                kind: "clean_done".into(),
+                data: json!({ "duration_s": len, "misted": misted, "water_l": if misted { 0.6 } else { 0.0 } }),
+            });
+            // Judge the result in good light: half an hour later if it is
+            // mid-morning to mid-afternoon, else 10:00 the next sunny morning.
+            let soon = s + len + 1800;
+            let check = if (9.0..15.0).contains(&self.hour(soon)) {
+                soon
+            } else {
+                let d = self.day(s + len);
+                let ten = self.day_start(d) + 10 * 3600;
+                if ten > s + len { ten } else { ten + 86400 }
+            };
+            out.push(DeviceEvent {
+                t: check,
+                kind: "recovery".into(),
+                data: json!({ "recovered": true, "pre_pr": round2(1.0 - before), "post_pr": round2(0.99 - self.dust(check)) }),
+            });
+        }
+        for d in self.day(t0)..=self.day(t1) {
             // The dock re-reports its hardware every morning.
             out.extend(
                 self.inventory(self.day_start(d) + 6 * 3600)
@@ -742,10 +850,31 @@ pub async fn run(ctx: Ctx) -> Result<()> {
     };
     ensure_sites(&ctx, &org).await?;
     let step = ctx.settings.sample_s.max(1);
-    let docks: Vec<Dock> = demo_sites()
+    let mut docks: Vec<Dock> = demo_sites()
         .into_iter()
         .map(|s| Dock::new(s, ctx.settings.tz_offset_min))
         .collect();
+    // Console cleans and stops are history the physics depends on: reload
+    // them from the dock's own events.
+    for d in docks.iter_mut() {
+        for e in ctx.store.recent_events(&device_id(&d.site), 1000).await? {
+            let t = e.ts.timestamp();
+            let data: serde_json::Value = e
+                .data
+                .as_deref()
+                .and_then(|x| serde_json::from_str(x).ok())
+                .unwrap_or_default();
+            match e.r#type.as_str() {
+                "clean_start"
+                    if data.get("trigger").and_then(|v| v.as_str()) == Some("console") =>
+                {
+                    d.manual.push(t)
+                }
+                "clean_abort" => d.aborts.push(t),
+                _ => {}
+            }
+        }
+    }
     let now = domain::time::now();
     let mut cursor = Vec::with_capacity(docks.len());
     for d in &docks {
@@ -786,12 +915,28 @@ pub async fn run(ctx: Ctx) -> Result<()> {
     loop {
         tick.tick().await;
         let now = domain::time::now();
-        for (d, (from, prev)) in docks.iter().zip(cursor.iter_mut()) {
+        for (d, (from, prev)) in docks.iter_mut().zip(cursor.iter_mut()) {
             if now <= *from {
                 continue;
             }
             let dev = device_id(&d.site);
-            let items = batch(d, *from, now, step, prev);
+            let mut items = batch(d, *from, now, step, prev);
+            // Commands ride back on the upload reply for a real dock; here we
+            // take them from the same queue and report the outcome the same way.
+            match ctx.store.take_commands(&dev).await {
+                Ok(cmds) => {
+                    for c in cmds {
+                        let (status, result) = d.apply(c.kind.as_deref().unwrap_or(""), now);
+                        tracing::info!(device = %dev, kind = ?c.kind, status, "simulator command");
+                        items.push(Item::Event(DeviceEvent {
+                            t: now,
+                            kind: "command".into(),
+                            data: json!({ "id": uuid::Uuid::from(c.cmd_id).to_string(), "kind": c.kind, "status": status, "result": result }),
+                        }));
+                    }
+                }
+                Err(e) => tracing::warn!(device = %dev, "commands unavailable: {e:#}"),
+            }
             if let Err(e) = publish(&ctx, &dev, items).await {
                 tracing::warn!(device = %dev, "simulator publish failed: {e:#}");
                 continue;
@@ -866,6 +1011,36 @@ mod tests {
             .count();
         assert!(cleans >= 1, "a 10-day cycle must clean within 12 days");
         assert!(x.iter().any(|i| matches!(i, Item::Sweep(_))));
+    }
+
+    #[test]
+    fn console_clean_resets_dust_and_stop_does_not() {
+        let mut d = dock("aarohi-residency");
+        assert_eq!(
+            d.apply("clean", NOON).0,
+            "failed",
+            "staff site has no robot"
+        );
+        let mut d2 = dock("patil-farmhouse");
+        let t = d2.sched_last(NOON) + 9 * 86400; // well into the cycle
+        let before = d2.dust(t);
+        assert!(before > 0.02);
+        assert_eq!(d2.apply("clean", t), ("done", "Robot started a clean."));
+        assert_eq!(d2.apply("clean", t + 10).0, "failed");
+        assert_eq!(d2.reading(t + 30).rb.as_deref(), Some("dry_out"));
+        assert!(d2.dust(t + CLEAN_S + 60) < 0.001);
+        // A second clean, stopped part-way: dust keeps growing from the first.
+        let t2 = t + 3 * 86400;
+        d2.apply("clean", t2);
+        assert_eq!(d2.apply("stop", t2 + 120).0, "done");
+        assert_eq!(d2.reading(t2 + 150).rb.as_deref(), Some("homing"));
+        assert_eq!(d2.reading(t2 + 300).rb.as_deref(), Some("docked"));
+        assert!(d2.dust(t2 + 600) > 0.009);
+        let ev = d2.scheduled_events(t, t2 + 3600);
+        assert!(ev.iter().any(|e| e.kind == "clean_abort"));
+        assert!(ev.iter().any(|e| e.kind == "recovery" && e.t > t));
+        d = dock("indus-warehouse");
+        assert_eq!(d.apply("stop", NOON).0, "failed");
     }
 
     #[test]

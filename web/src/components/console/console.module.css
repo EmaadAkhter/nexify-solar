@@ -223,3 +223,43 @@
 }
 .dayPicker[aria-busy="true"] { opacity: 0.6; }
 .dayToday { font-size: 14px !important; }
+
+/* ---- Editing ------------------------------------------------------------------- */
+.ghostBtn, .primaryBtn, .dangerBtn {
+  font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+  border: 1px solid var(--line); background: transparent; color: var(--ink);
+}
+.ghostBtn:hover { background: var(--paper-2); }
+.primaryBtn { background: var(--sun); border-color: var(--sun); color: #0b1531; font-weight: 700; }
+.dangerBtn { background: var(--c-wiring); border-color: var(--c-wiring); color: #0b1531; font-weight: 700; }
+.ghostBtn:disabled, .primaryBtn:disabled, .dangerBtn:disabled { opacity: 0.5; cursor: default; }
+.editForm { background: var(--paper-2); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin: 0 0 28px; }
+.editForm h2 { font-size: 20px; margin-bottom: 14px; }
+.editGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.editGrid label { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: var(--ink-2); }
+.editGrid input, .inlineForm input, .noteForm textarea {
+  font: inherit; font-size: 15px; color: var(--ink); background: var(--paper); border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 10px;
+}
+.editHint { font-size: 13px; color: var(--ink-3); margin-top: 12px; }
+.editErr { font-size: 14px; color: var(--c-wiring); margin-top: 8px; }
+.editActions { display: flex; gap: 10px; margin-top: 14px; }
+.inlineForm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.inlineForm input { flex: 1 1 160px; }
+.devList { list-style: none; margin: 0; padding: 0; }
+.devRow { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.devName { font-weight: 600; }
+.devActions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.caseActions { margin-top: 10px; }
+.noteForm { display: flex; flex-direction: column; gap: 8px; }
+.noteForm textarea { width: 100%; resize: vertical; }
+.note span b { font-weight: 600; color: var(--ink); }
+.note span { color: var(--ink-2); }
+.siteTools { display: flex; justify-content: flex-end; margin: -4px 0 18px; }
+.cmdPanel { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.cmdList { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.cmdList li { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; border-left: 2px solid var(--line); }
+.cmdList li[data-status="done"] { border-color: var(--v-healthy); }
+.cmdList li[data-status="failed"], .cmdList li[data-status="expired"] { border-color: var(--c-wiring); }
+.cmdList li[data-status="queued"], .cmdList li[data-status="sent"] { border-color: var(--sun); }
+.linkBtn { font: inherit; background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; cursor: pointer; }

@@ -304,13 +304,23 @@ pub async fn detail(
         "sunClock": sun,
         "witnesses": witnesses,
         "cases": cases,
-        "robotProgress": 0,
+        "robotProgress": match sum.robot.as_str() {
+            "dry_out" => 20,
+            "dry_back" => 45,
+            "checking" => 55,
+            "mist_out" => 75,
+            "mist_back" => 90,
+            "homing" => 95,
+            _ => 0,
+        },
         "tariff": site.tariff_inr.unwrap_or(views::DEFAULT_TARIFF),
         "devices": devices,
         "attachments": attachments,
         "boxCheck": box_check,
         "ivHistory": iv_history,
         "day": day_info,
+        "lat": site.lat,
+        "lon": site.lon,
     });
     if let (Value::Object(a), Value::Object(b)) = (&mut v, extra) {
         a.extend(b);

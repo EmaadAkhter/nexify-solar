@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Pretend to be a dock: provision, get a claim code, claim it into a site,
-then upload signed readings, a sweep and the events of a dust case.
+then upload signed readings, a sweep and the events of a dust case; then
+exercise the console: edit the site, rename the device, Clean now through the
+upload reply, acknowledge and annotate a case, and remove the device.
 
     python3 scripts/sim_dock.py --api http://localhost:8080 \
         --provision-token prov --console-token console
@@ -93,6 +95,55 @@ def main():
     print("replay", s, r["duplicates"]); assert r["duplicates"] == 50
     s, r = call(api, "POST", "/v1/ingest", b"{}", {"x-device-id": dev, "x-ts": str(now), "x-sig": "00" * 32})
     print("bad signature ->", s); assert s == 401
+
+    # Console edits.
+    s, r = call(api, "PATCH", f"/v1/sites/{site}", {"tariffInr": 8.5, "city": "Mumbai (Andheri)"}, console)
+    print("edit site", s); assert s == 200 and r["site"]["tariff_inr"] == 8.5
+    s, r = call(api, "PATCH", f"/v1/sites/{site}", {"lat": 123}, console)
+    print("bad latitude ->", s); assert s == 400
+    s, r = call(api, "PATCH", f"/v1/devices/{dev}", {"name": "Roof dock, east"}, console)
+    print("rename device", s); assert s == 200
+
+    # Clean now: queued, delivered in the next upload reply, reported back.
+    s, r = call(api, "POST", f"/v1/devices/{dev}/commands", {"kind": "clean", "by": "sim"}, console)
+    print("queue clean", s, r["command"]["status"]); assert s == 200 and r["command"]["status"] == "queued"
+    cmd = r["command"]["id"]
+    s, r = call(api, "POST", f"/v1/devices/{dev}/commands", {"kind": "clean"}, console)
+    print("queue clean again -> already", r.get("already")); assert r.get("already") is True
+    s, r = call(api, "POST", f"/v1/devices/{dev}/commands", {"kind": "dance"}, console)
+    print("unknown command ->", s); assert s == 400
+    t = int(time.time())
+    s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": "2.0.0-sim", "items": []})
+    print("upload reply commands", r["commands"]); assert [c["id"] for c in r["commands"]] == [cmd]
+    s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": "2.0.0-sim", "items": []})
+    assert r["commands"] == [], "a command is delivered once"
+    s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": "2.0.0-sim", "items": [
+        {"k": "e", "t": t, "type": "command", "data": {"id": cmd, "kind": "clean", "status": "done", "result": "Robot started a clean."}},
+        {"k": "e", "t": t, "type": "clean_start", "data": {"trigger": "console", "pr": 0.97}}]})
+    assert s == 200
+    for _ in range(20):
+        time.sleep(0.5)
+        s, r = call(api, "GET", f"/v1/devices/{dev}/commands", headers=console)
+        if r["commands"][0]["status"] == "done":
+            break
+    print("command status", r["commands"][0]["status"], r["commands"][0]["result"]); assert r["commands"][0]["status"] == "done"
+
+    # Case acknowledgement and notes.
+    s, r = call(api, "GET", f"/v1/sites/{site}", headers=console)
+    case = r["cases"][0]["id"]
+    s, _ = call(api, "POST", f"/v1/sites/{site}/cases/{case}/ack", {"by": "sim"}, console); assert s == 200
+    s, _ = call(api, "POST", f"/v1/sites/{site}/cases/{case}/notes", {"text": "Checked from the script.", "by": "sim"}, console); assert s == 200
+    s, r = call(api, "GET", f"/v1/sites/{site}", headers=console)
+    c0 = next(c for c in r["cases"] if c["id"] == case)
+    print("case", c0["acked"]["by"], c0["notes"][0]["text"]); assert c0["acked"]["by"] == "sim" and len(c0["notes"]) == 1
+    s, r = call(api, "GET", f"/v1/sites/{site}?day=2001-01-01", headers=console)
+    print("day out of range ->", s); assert s == 400
+
+    # Remove the device: it leaves the site and can be claimed again.
+    s, r = call(api, "DELETE", f"/v1/devices/{dev}", headers=console)
+    print("remove device", s); assert s == 200
+    s, r = call(api, "GET", f"/v1/devices/{dev}", headers=console)
+    print("device after removal ->", s); assert s == 404
     print(json.dumps({"device": dev, "key": key, "site": site}))
 
 if __name__ == "__main__":

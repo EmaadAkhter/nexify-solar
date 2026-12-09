@@ -13,6 +13,8 @@ const DEVICE_COLS: &str =
     "device_id, kind, key_ver, org_id, site_id, name, fw, registered_at, claimed_at, revoked";
 const SITE_COLS: &str = "site_id, org_id, name, city, lat, lon, system_kw, tariff_inr, demo";
 const CASE_COLS: &str = "site_id, case_id, device_id, opened, cause, title, outcome, steps";
+const CASE_READ_COLS: &str =
+    "site_id, case_id, device_id, opened, cause, title, outcome, steps, acked_at, acked_by, notes";
 
 fn insert(table: &str, cols: &str) -> String {
     let marks = vec!["?"; cols.split(',').count()].join(", ");
@@ -94,7 +96,18 @@ impl Prepared {
                 .into())
             .await?,
             put_case: p(insert("cases_by_site", CASE_COLS)).await?,
-            cases_by_site: p(format!("SELECT {CASE_COLS} FROM nexify.cases_by_site WHERE site_id = ? LIMIT ?")).await?,
+            cases_by_site: p(format!("SELECT {CASE_READ_COLS} FROM nexify.cases_by_site WHERE site_id = ? LIMIT ?")).await?,
+            get_case: p(format!("SELECT {CASE_READ_COLS} FROM nexify.cases_by_site WHERE site_id = ? AND case_id = ?")).await?,
+            ack_case: p("UPDATE nexify.cases_by_site SET acked_at = ?, acked_by = ? WHERE site_id = ? AND case_id = ?".into()).await?,
+            note_case: p("UPDATE nexify.cases_by_site SET notes = notes + ? WHERE site_id = ? AND case_id = ?".into()).await?,
+            put_command: p(insert("commands_by_device", "device_id, cmd_id, kind, status, created_at, created_by")).await?,
+            commands: p("SELECT device_id, cmd_id, kind, status, created_at, created_by, sent_at, done_at, result \
+                         FROM nexify.commands_by_device WHERE device_id = ? LIMIT ?".into()).await?,
+            command_sent: p("UPDATE nexify.commands_by_device SET status = 'sent', sent_at = ? WHERE device_id = ? AND cmd_id = ?".into()).await?,
+            command_done: p("UPDATE nexify.commands_by_device SET status = ?, done_at = ?, result = ? WHERE device_id = ? AND cmd_id = ?".into()).await?,
+            rename_device: p("UPDATE nexify.devices SET name = ? WHERE device_id = ?".into()).await?,
+            unclaim_device: p("UPDATE nexify.devices SET org_id = null, site_id = null, name = null, claimed_at = null \
+                               WHERE device_id = ? IF org_id = ?".into()).await?,
         })
     }
 }

@@ -79,10 +79,19 @@ pub fn effect(e: &DeviceEvent) -> Effect {
                 Effect::None
             }
         }
+        "clean_abort" => Effect::Step {
+            text: format!("Robot stopped: {}.", s("reason").to_lowercase()),
+            open_if_none: false,
+            cause: Some("dust"),
+            close: None,
+        },
         "clean_start" => Effect::Step {
             text: format!(
                 "Robot started ({}). PR before: {}.",
-                s("trigger"),
+                match s("trigger").as_str() {
+                    "console" => "asked from the console".to_owned(),
+                    t => t.to_owned(),
+                },
                 pct(d.get("pr"))
             ),
             open_if_none: true,
@@ -95,7 +104,9 @@ pub fn effect(e: &DeviceEvent) -> Effect {
                 d.get("duration_s")
                     .and_then(|v| v.as_i64())
                     .map_or("?".into(), |x| x.to_string()),
-                if d.get("misted").and_then(|v| v.as_bool()) == Some(true) {
+                if d.get("aborted").and_then(|v| v.as_bool()) == Some(true) {
+                    ", stopped part-way: the dust is still there"
+                } else if d.get("misted").and_then(|v| v.as_bool()) == Some(true) {
                     ", with a mist pass"
                 } else {
                     ", dry only"
@@ -177,6 +188,9 @@ async fn handle(ctx: &Ctx, dev: &str, e: &DeviceEvent) -> Result<()> {
         title: Some(title.to_owned()),
         outcome: Some("open".into()),
         steps: Some(serde_json::to_string(&steps).unwrap_or_else(|_| "[]".into())),
+        acked_at: None,
+        acked_by: None,
+        notes: None,
     };
     match eff {
         Effect::Open { cause, title, step } => {

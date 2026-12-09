@@ -41,3 +41,11 @@ export async function apiPost<T>(path: string, body: unknown): Promise<T> {
 export function apiStream(signal: AbortSignal) {
   return fetch(base() + "/v1/stream", { headers: headers({ accept: "text/event-stream" }), cache: "no-store", signal });
 }
+
+export async function apiSend<T>(method: "PATCH" | "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
+  const r = await fetch(base() + path, {
+    method, headers: headers(body === undefined ? undefined : { "content-type": "application/json" }),
+    body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(10000),
+  });
+  return parse<T>(r);
+}

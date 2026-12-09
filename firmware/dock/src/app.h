@@ -25,6 +25,7 @@ struct AppState {
   uint32_t lastSweepMs = 0;
   bool haveSweep = false;
   const char *cleanTrigger = "";
+  bool cleanAborted = false;      // stopped part-way (console or local): no re-baseline
 };
 
 extern AppState app;
@@ -35,6 +36,11 @@ void appBegin();
 void appLoop();
 // Actions used by the console and the control box
 bool appRequestClean(const char *trigger, const char **reason);
+// A command from the web console, delivered in the reply to an upload:
+// kind "clean" or "stop". The outcome goes back as a "command" event.
+void appHandleCommand(const char *id, const char *kind);
+// Stop a cleaning run part-way (no re-baseline). False if the robot is parked.
+bool appAbortClean(const char *why);
 bool appRunSweep(bool verbose);
 void appPrintStatus(Stream &s);
 void appApplySettings();         // after a calibration change

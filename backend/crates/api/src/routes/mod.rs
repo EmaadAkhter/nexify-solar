@@ -1,3 +1,4 @@
+mod edit;
 mod ingest;
 mod pairing;
 mod sites;
@@ -23,8 +24,23 @@ pub fn router(app: AppState) -> Router {
         .route("/v1/claim", post(pairing::claim))
         .route("/v1/claim/{code}", get(pairing::peek))
         .route("/v1/sites", get(sites::list).post(sites::create))
-        .route("/v1/sites/{id}", get(sites::detail))
-        .route("/v1/devices/{id}", get(sites::device))
+        .route("/v1/sites/{id}", get(sites::detail).patch(edit::patch_site))
+        .route("/v1/sites/{id}/cases/{case}/ack", post(edit::ack_case))
+        .route("/v1/sites/{id}/cases/{case}/notes", post(edit::note_case))
+        .route(
+            "/v1/devices/{id}",
+            get(sites::device)
+                .patch(edit::patch_device)
+                .delete(edit::delete_device),
+        )
+        .route(
+            "/v1/devices/{id}/commands",
+            get(edit::list_commands).post(edit::post_command),
+        )
+        .route(
+            "/v1/devices/{id}/commands/{cmd}/cancel",
+            post(edit::cancel_command),
+        )
         .route("/v1/stream", get(stream::sse))
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .layer(CorsLayer::permissive())

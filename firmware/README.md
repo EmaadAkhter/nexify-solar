@@ -48,6 +48,13 @@ Console commands: `id`, `pair key|url|id`, `pair box`, `pair forget`, `pair clai
 The dock also reports what is attached to it (power and ADC chips, temperature probe ROM codes, the
 paired box) as an `inventory` event at boot and after pairing; the console lists it per device.
 
+**Clean now / Stop from the web console.** The server queues the command; the dock gets it in the
+reply to its next upload (`{"commands":[{"id","kind"}]}`, every 30 s) and reports back with a
+`command` event (`done` or `failed` and why). While the robot moves the dock still does a short
+upload every 10 s (2.5 s timeout; the robot task watches the limit switches on its own), so Stop
+arrives quickly. A stopped run sends `clean_abort` and a `clean_done` with `"aborted":true`, and
+does not re-baseline the dust and twin-cell references, because the glass is not clean.
+
 ## Bring-up with the console (follows §9 of the wiring sheet)
 
 | Step | Command | Expect |

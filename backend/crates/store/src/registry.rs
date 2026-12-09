@@ -195,9 +195,101 @@ impl Store {
         Ok(out)
     }
 
+    /// Write a case's machine-made columns. Acknowledgement and notes are
+    /// left alone, so the cases worker never overwrites what a person wrote.
     pub async fn put_case(&self, row: &CaseRow) -> Result<()> {
-        self.s.execute_unpaged(&self.q.put_case, row).await?;
+        self.s
+            .execute_unpaged(
+                &self.q.put_case,
+                (
+                    &row.site_id,
+                    row.case_id,
+                    &row.device_id,
+                    row.opened,
+                    &row.cause,
+                    &row.title,
+                    &row.outcome,
+                    &row.steps,
+                ),
+            )
+            .await?;
         Ok(())
+    }
+
+    pub async fn case(
+        &self,
+        site_id: &str,
+        case_id: scylla::value::CqlTimeuuid,
+    ) -> Result<Option<CaseRow>> {
+        let res = self
+            .s
+            .execute_unpaged(&self.q.get_case, (site_id, case_id))
+            .await?
+            .into_rows_result()?;
+        Ok(res.maybe_first_row::<CaseRow>()?)
+    }
+
+    pub async fn ack_case(
+        &self,
+        site_id: &str,
+        case_id: scylla::value::CqlTimeuuid,
+        by: &str,
+    ) -> Result<()> {
+        self.s
+            .execute_unpaged(&self.q.ack_case, (Utc::now(), by, site_id, case_id))
+            .await?;
+        Ok(())
+    }
+
+    /// Append a note (a JSON string) to a case; atomic, so two people can write at once.
+    pub async fn add_case_note(
+        &self,
+        site_id: &str,
+        case_id: scylla::value::CqlTimeuuid,
+        note: &str,
+    ) -> Result<()> {
+        self.s
+            .execute_unpaged(&self.q.note_case, (vec![note], site_id, case_id))
+            .await?;
+        Ok(())
+    }
+
+    /// Rename a device everywhere the console shows it.
+    pub async fn rename_device(
+        &self,
+        device_id: &str,
+        site_id: &str,
+        kind: Option<&str>,
+        name: &str,
+    ) -> Result<()> {
+        self.s
+            .execute_unpaged(&self.q.rename_device, (name, device_id))
+            .await?;
+        self.s
+            .execute_unpaged(
+                &self.q.insert_device_by_site,
+                (site_id, device_id, kind, name),
+            )
+            .await?;
+        Ok(())
+    }
+
+    /// Take a device off its site and org, so it can be claimed again.
+    /// Lightweight transaction against the claim. Returns false if the
+    /// device no longer belonged to `org_id`.
+    pub async fn unclaim_device(&self, device_id: &str, org_id: &str) -> Result<bool> {
+        let dev = self.device(device_id).await?;
+        let res = self
+            .s
+            .execute_unpaged(&self.q.unclaim_device, (device_id, org_id))
+            .await?;
+        if !applied(res)? {
+            return Ok(false);
+        }
+        if let Some(site) = dev.and_then(|d| d.site_id) {
+            self.unlink_site_device(&site, device_id).await?;
+        }
+        Ok(true)
     }
 
     pub async fn cases(&self, site_id: &str, limit: i32) -> Result<Vec<CaseRow>> {

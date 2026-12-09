@@ -7,13 +7,15 @@
 // * Uploads: readings, I–V sweeps and events are batched and POSTed to the
 //   ingest endpoint every 30 s. If that fails they go to a queue file in
 //   flash (LittleFS) and are sent, oldest first, when the link is back.
+//   The reply can carry console commands (Clean now / Stop): see
+//   appHandleCommand().
 // * Sky data: Open-Meteo tilted irradiance for the panel's plane, hourly,
 //   interpolated. This is reference layer 4.
 #pragma once
 #include <Arduino.h>
 
 void cloudBegin();                 // Wi-Fi (setup portal if needed), NTP, LittleFS
-void cloudTick();                  // call from loop(); does nothing while the robot moves
+void cloudTick();                  // call from loop(); while the robot moves only a short poll for "stop"
 void cloudQueue(const String &jsonLine);   // one item: {"k":"r"|"s"|"e", ...}
 bool cloudWifiUp();
 bool cloudTimeOk();

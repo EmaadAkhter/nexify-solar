@@ -310,6 +310,8 @@ pub struct CaseView {
     pub title: String,
     pub steps: serde_json::Value,
     pub outcome: String,
+    pub acked: Option<serde_json::Value>,
+    pub notes: Vec<serde_json::Value>,
 }
 
 impl From<store::CaseRow> for CaseView {
@@ -324,6 +326,15 @@ impl From<store::CaseRow> for CaseView {
                 .and_then(|s| serde_json::from_str(&s).ok())
                 .unwrap_or_else(|| serde_json::json!([])),
             outcome: c.outcome.unwrap_or_else(|| "open".into()),
+            acked: c.acked_at.map(|t| {
+                serde_json::json!({ "t": t.timestamp_millis(), "by": c.acked_by.clone().unwrap_or_default() })
+            }),
+            notes: c
+                .notes
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|n| serde_json::from_str(n).ok())
+                .collect(),
         }
     }
 }

@@ -113,9 +113,21 @@ pub fn item_msg_id(device_id: &str, item: &domain::Item) -> String {
     let k = match item {
         domain::Item::Reading(_) => "r".to_owned(),
         domain::Item::Sweep(_) => "s".to_owned(),
-        domain::Item::Event(e) => format!("e:{}", e.kind),
+        // Two events of one kind can share a second (two console commands):
+        // a short hash of the data keeps them apart; a re-sent copy still matches.
+        domain::Item::Event(e) => format!(
+            "e:{}:{}",
+            e.kind,
+            &domain::auth::sha256_hex(&e.data.to_string())[..8]
+        ),
     };
-    format!("{device_id}:{k}:{}", item.t())
+    match item {
+        domain::Item::Event(_) => {
+            let (kind, h) = k.rsplit_once(':').expect("set above");
+            format!("{device_id}:{kind}:{}:{h}", item.t())
+        }
+        _ => format!("{device_id}:{k}:{}", item.t()),
+    }
 }
 
 impl Bus {

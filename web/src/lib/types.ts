@@ -68,6 +68,9 @@ export interface CaseFile {
   outcome: "open" | "resolved" | "revised";
   kwhRecoveredPerDay?: number;
   waterL?: number;
+  /** Rust API: who acknowledged it, and people's notes. */
+  acked?: { t: number; by: string } | null;
+  notes?: { t: number; by: string; text: string }[];
 }
 
 export interface SiteSummary {
@@ -114,6 +117,8 @@ export interface SiteDetail extends SiteSummary {
   boxCheck?: string | null;
   /** Rust API: the local day this page shows (picked with ?day=YYYY-MM-DD). */
   day?: SiteDay;
+  lat?: number | null;
+  lon?: number | null;
 }
 
 export interface SiteDay {

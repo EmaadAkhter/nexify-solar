@@ -42,6 +42,8 @@ For development without Docker for the API: start `scylla` and `nats` from the c
 | `CONSOLE_URL` | the web console, for the claim-code QR link |
 | `TZ_OFFSET_MIN` | site-local offset for "today" (India: 330) |
 | `ROLE` | `all` (default), `api` or `workers`, to scale them apart |
+| `SIMULATOR` | `on`: ten simulated docks stream the demo sites into `CONSOLE_ORG` (see below). `off` (default) also hides them |
+| `SAMPLE_S` | seconds between dock readings, default 10 |
 
 ## How data flows
 
@@ -56,8 +58,26 @@ For development without Docker for the API: start `scylla` and `nats` from the c
    15-minute loss-river buckets, sun-clock cell and the device's latest state, then pushes
    `live.state.<device>` on core NATS for the SSE stream. Recomputing from raw rows makes
    redelivery harmless. Messages are acked only after the flush succeeds.
-4. **cases** turns `verdict`, `clean_start`, `clean_done`, `recovery` and `robot_fault` events
-   into case files per site.
+4. **cases** turns `verdict`, `clean_start`, `clean_done`, `clean_abort`, `recovery`, `service`
+   and `robot_fault` events into case files per site. A step goes to the open case of its
+   cause (a clean to the dust case, a repair to the wiring case). People's acknowledgements
+   and notes live in their own columns, so the worker never overwrites them.
+5. **simulator** (only with `SIMULATOR=on`) is ten virtual docks, `sim-<site>`, registered
+   and claimed like real ones. Every 10 s it puts what each would upload on the same
+   JetStream subjects `/v1/ingest` uses, so every number in the console, demo sites included,
+   comes from Cassandra. It models soiling at 0.37 %/day, robot cleans at dusk past 5 %, a
+   staff-washed site, a wiring fault a technician fixes, afternoon shade, cloud and a site
+   whose sunlight sources disagree. It backfills 14 days on first start and resumes from the
+   device state after a restart. It also obeys Clean now / Stop.
+
+### Commands: Clean now / Stop
+
+`POST /v1/devices/{id}/commands {kind: "clean"|"stop"}` queues a command
+(`commands_by_device`). The dock gets it in the reply to its next upload
+(`{"commands":[{"id","kind"}]}`, status `sent`), acts, and reports a `command` event
+(`{id, status: done|failed, result}`), which the writer records. A command nobody picked up
+in 15 minutes expires. While the robot moves the dock does a short upload every 10 s, so Stop
+arrives within about 10 s; otherwise within one upload interval (30 s).
 
 Time-series tables use Time-Window Compaction with TTLs (raw readings 180 days, rollups 2 years).
 Claiming uses a lightweight transaction (Paxos), so two people typing the same code cannot both win.
@@ -74,9 +94,16 @@ Claiming uses a lightweight transaction (Paxos), so two people typing the same c
 | `GET /v1/claim/{code}` | console token | which device a code belongs to |
 | `POST /v1/claim` | console token | `{code, siteId}` or `{code, site:{name,city,systemKw,tariffInr}}` |
 | `GET /v1/sites`, `POST /v1/sites` | console token | fleet summaries, create a site |
-| `GET /v1/sites/{id}` | console token | everything the site page needs (same shape as `web/src/lib/types.ts`) |
+| `GET /v1/sites/{id}?day=YYYY-MM-DD` | console token | everything the site page needs (same shape as `web/src/lib/types.ts`), for today or any of the last 180 days |
+| `PATCH /v1/sites/{id}` | console token | `{name, city, lat, lon, systemKw, tariffInr}`, any subset |
+| `POST /v1/sites/{id}/cases/{case}/ack` | console token | `{by}`: someone has seen the case |
+| `POST /v1/sites/{id}/cases/{case}/notes` | console token | `{text, by}`: append a note |
 | `GET /v1/devices/{id}` | console token | device, state, attachments, recent events |
-| `GET /v1/stream` | console token | Server-Sent Events: `state` per device as it reports |
+| `PATCH /v1/devices/{id}` | console token | `{name}` |
+| `DELETE /v1/devices/{id}` | console token | take it off the site and org; data stays; it can be claimed again |
+| `GET`, `POST /v1/devices/{id}/commands` | console token | recent commands; queue `{kind: clean\|stop, by}` |
+| `POST /v1/devices/{id}/commands/{cmd}/cancel` | console token | cancel one the dock has not picked up |
+| `GET /v1/stream` | console token | Server-Sent Events: a `site` event with the site's fresh summary whenever one of its devices reports |
 
 ## Pairing, end to end
 
@@ -92,5 +119,6 @@ console: /console/add?code=… ──POST /v1/claim──▶ device bound to org
 ```
 cargo test                                          # unit tests (domain, store, workers)
 NEXIFY_TEST_CASSANDRA=127.0.0.1:9042 cargo test -p store --test live   # against a real Cassandra
-python3 scripts/sim_dock.py                         # whole pipeline against a running stack
+python3 scripts/sim_dock.py                         # whole pipeline against a running stack:
+                                                    # pairing, ingest, edits, Clean now, notes, removal
 ```

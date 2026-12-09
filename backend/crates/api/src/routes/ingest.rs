@@ -1,6 +1,7 @@
 //! POST /v1/ingest: the dock uploads a batch here. We authenticate, split
 //! the batch into items and put each on JetStream. Nothing touches Cassandra
-//! on this path, so a slow database never makes the dock retry.
+//! on the write path, so a slow database never makes the dock retry. The
+//! reply carries any console commands queued for the dock.
 
 use crate::error::{ApiError, ApiResult};
 use crate::state::AppState;
@@ -45,7 +46,20 @@ pub async fn ingest(
         ));
     }
     let dupes = app.ctx.bus.publish_many(msgs).await?;
+    // Commands from the console ride back on the reply, so the dock needs no
+    // open connection: it acts within one upload interval.
+    let commands: Vec<serde_json::Value> = match app.store().take_commands(&dev.device_id).await {
+        Ok(cs) => cs
+            .iter()
+            .map(|c| serde_json::json!({ "id": uuid::Uuid::from(c.cmd_id).to_string(), "kind": c.kind }))
+            .collect(),
+        Err(e) => {
+            tracing::warn!(device = %dev.device_id, "commands unavailable: {e:#}");
+            vec![]
+        }
+    };
     Ok(Json(serde_json::json!({
+        "commands": commands,
         "ok": true, "readings": r, "sweeps": s, "events": e, "dropped": dropped, "duplicates": dupes,
         // The dock uses this to correct its clock if NTP is unreachable.
         "server_time": rx,

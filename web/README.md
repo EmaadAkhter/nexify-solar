@@ -26,6 +26,11 @@ npm run dev        # http://localhost:3000
 With no environment variables the whole site and console run on a **simulated demo fleet**
 (`src/lib/demo.ts`), labelled "Demo data (simulated)" wherever it appears.
 
+With the Rust backend connected (below), every site comes from it, demo sites included: its
+simulator (`SIMULATOR=on`) streams ten virtual docks through the same pipeline as a real one,
+so nothing in the console is computed in the browser. `demo.ts` is only the no-backend
+fallback.
+
 ## Connect the real dock (Rust backend, firmware 0.2+)
 
 1. Run the backend (see [backend/README.md](../backend/README.md)), e.g. `docker compose up -d` in `backend/`.
@@ -33,7 +38,17 @@ With no environment variables the whole site and console run on a **simulated de
    `CONSOLE_PASSWORD` for the web app. The token stays on the server.
 3. Provision the dock with `backend/scripts/provision.py`, pair the control box, then on the box
    choose *Setup → Add to web* and scan the QR code. It lands on `/console/add`.
-4. The console listens to the backend's live stream and refreshes as soon as the dock reports.
+4. The console listens to the backend's live stream:
+   - **Fleet**: rows update in place as docks report. Search by site, city or device; filter
+     by cause (counts on each chip); sort by rupees lost, loss %, energy, last report or name.
+     The view is kept in the URL (`?q=&f=&sort=`).
+   - **Site page**: pick any of the last 180 days (`?day=YYYY-MM-DD`). Signed in, you can
+     edit the site (name, city, size, tariff, location), rename or remove a device,
+     acknowledge a case or add notes to it, and send **Clean now** or **Stop** to the robot.
+     The command waits on the server until the dock's next upload, about 30 s, or 10 s while
+     the robot is moving.
+   - Edits go through `/api/console/edit/...`, which passes only the allowed calls and adds
+     the token on the server.
 
 ### Motion
 

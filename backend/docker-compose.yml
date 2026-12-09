@@ -37,6 +37,8 @@ services:
       # Where claim-code QR links point (the Next.js console)
       CONSOLE_URL: http://localhost:3000
       TZ_OFFSET_MIN: "330"
+      # Ten simulated docks for the demo sites, streamed through the real pipeline.
+      SIMULATOR: "on"
     ports: ["8080:8080"]
     depends_on:
       cassandra: { condition: service_healthy }

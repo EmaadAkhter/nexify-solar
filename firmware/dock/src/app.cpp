@@ -85,11 +85,48 @@ bool appRequestClean(const char *trigger, const char **reason) {
   bool ok = robotStartClean(reason);
   if (ok) {
     app.cleanTrigger = trigger;
+    app.cleanAborted = false;
     app.preCleanPr = app.diag.pr;
     queueEvent("clean_start", String("{\"trigger\":\"") + trigger + "\",\"pr\":" + fmt(app.diag.pr) +
                               ",\"loss_pct\":" + fmt(app.diag.lossPct, 1) + "}");
   }
   return ok;
+}
+
+// Stop a run part-way and drive home. Returns false if the robot is parked.
+bool appAbortClean(const char *why) {
+  if (!robotBusy()) return false;
+  app.cleanAborted = true;
+  robotAbort();
+  queueEvent("clean_abort", String("{\"reason\":\"") + why + "\"}");
+  return true;
+}
+
+// Only [0-9a-f-] survive: the id goes back into JSON unescaped.
+static String safeId(const char *id) {
+  String out;
+  for (const char *p = id; *p && out.length() < 40; p++)
+    if (isxdigit((unsigned char)*p) || *p == '-') out += *p;
+  return out;
+}
+
+void appHandleCommand(const char *id, const char *kind) {
+  const char *status = "failed";
+  String result;
+  if (!strcmp(kind, "clean")) {
+    const char *reason = "";
+    if (appRequestClean("console", &reason)) { status = "done"; result = "Robot started a clean."; }
+    else result = String("Robot did not start: ") + reason;
+  } else if (!strcmp(kind, "stop")) {
+    if (appAbortClean("Stopped from the console")) { status = "done"; result = "Robot stopped and is going back to the dock."; }
+    else result = "The robot is already parked.";
+  } else {
+    result = "Unknown command.";
+  }
+  result.replace("\"", "'");
+  Serial.printf("[app] console command %s: %s (%s)\n", kind, status, result.c_str());
+  queueEvent("command", String("{\"id\":\"") + safeId(id) + "\",\"kind\":\"" + (strcmp(kind, "clean") ? "stop" : "clean") +
+                        "\",\"status\":\"" + status + "\",\"result\":\"" + result + "\"}");
 }
 
 // ---------------------------------------------------------------------------
@@ -252,6 +289,14 @@ static void handleRobotTransitions() {
   lastRobotState = rs.state;
 
   if (robotTakeRunFinished()) {
+    if (app.cleanAborted) {
+      // Stopped part-way: the glass is not clean, so keep the old baselines.
+      app.cleanAborted = false;
+      app.cleanPlanned = false;
+      queueEvent("clean_done", String("{\"trigger\":\"") + app.cleanTrigger + "\",\"aborted\":true,\"misted\":" +
+                               (rs.misted ? "true" : "false") + ",\"duration_s\":" + (rs.lastRunMs / 1000) + "}");
+      return;
+    }
     uint32_t t = nowEpoch();
     settings.lastCleanEpoch = t;
     // Re-baseline the reference layers: the panel, twin cell and dust coupon are clean now.
@@ -306,7 +351,7 @@ static void handleLinkCommands() {
   switch (cmd) {
     case NX_CMD_PING: break;
     case NX_CMD_CLEAN_NOW: ok = appRequestClean("manual_box", &why); break;
-    case NX_CMD_ABORT: robotAbort(); why = "stopping, returning to dock"; break;
+    case NX_CMD_ABORT: appAbortClean("Stopped at the control box"); why = "stopping, returning to dock"; break;
     case NX_CMD_SWEEP_NOW:
       ok = !robotBusy();
       why = ok ? "sweep queued" : "robot is moving";

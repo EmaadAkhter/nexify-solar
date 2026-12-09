@@ -6,6 +6,9 @@ import { ACTION, VERDICT } from "@/lib/verdicts";
 import { ago, day, inr, kwh, pct, time } from "@/lib/format";
 import { demoDay } from "@/lib/demo";
 import { DayPicker } from "@/components/console/DayPicker";
+import { SiteSettings } from "@/components/console/SiteSettings";
+import { DeviceList } from "@/components/console/DeviceList";
+import { CommandPanel } from "@/components/console/CommandPanel";
 
 function longDay(ms: number) {
   return new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(ms + 6 * 3600000));
@@ -41,6 +44,7 @@ export default async function SitePage({ params, searchParams }: {
   const relative = label === "Today" || label === "Yesterday";
   const onDay = relative ? label.toLowerCase() : `on ${label}`;
   const dayLabels = Array.from({ length: 14 }, (_, k) => k - 13).map((d) => (d === 0 ? label : day(start + d * 86400000 + 6 * 3600000)));
+  const editable = inside && Boolean(site.day);
   const agreeing = site.witnesses.filter((w) => w.stance === "supports").length;
 
   return (
@@ -51,6 +55,12 @@ export default async function SitePage({ params, searchParams }: {
         <span className="tag-sim">{site.live ? `Live device, last report ${ago(site.lastSeen)}` : site.lastSeen && site.devices ? `Simulated dock, last report ${ago(site.lastSeen)}` : "Demo data (simulated)"}</span>
         {site.day && <DayPicker day={site.day} today={todayIst} />}
       </div>
+
+      {editable && (
+        <div className={s.siteTools}>
+          <SiteSettings id={site.id} name={site.name} city={site.city} systemKw={site.systemKw} tariff={site.tariff} lat={site.lat} lon={site.lon} />
+        </div>
+      )}
 
       <section className={s.top}>
         <div className={s.verdict}>
@@ -106,13 +116,21 @@ export default async function SitePage({ params, searchParams }: {
       <section className={`${s.panel} ${s.grid75}`}>
         <div>
           <div className={s.panelHead}><h2>Case files</h2><p>Every diagnosis, what was done, and whether it worked.</p></div>
-          <CaseFiles cases={site.cases} />
+          <CaseFiles cases={site.cases} siteId={site.id} editable={editable} />
         </div>
         <div>
           <div className={s.panelHead}><h2>Cleaning robot</h2></div>
           <RobotRail state={site.robot} progress={site.robotProgress} nextCleanAt={site.nextCleanAt} />
+          {editable && site.deviceId && <CommandPanel deviceId={site.deviceId} />}
         </div>
       </section>
+
+      {editable && site.devices && (
+        <section className={s.panel}>
+          <div className={s.panelHead}><h2>Devices</h2><p>Rename a device, or take it off this site.</p></div>
+          <DeviceList devices={site.devices} />
+        </section>
+      )}
 
       {site.attachments && site.attachments.length > 0 && (
         <section className={s.panel}>

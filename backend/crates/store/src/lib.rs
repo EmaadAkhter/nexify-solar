@@ -2,10 +2,12 @@
 //! shape (see `migrations/001_init.cql`). All writes are idempotent upserts,
 //! so the workers can safely re-process a JetStream message.
 
+mod commands;
 mod registry;
 mod rows;
 mod telemetry;
 
+pub use commands::{COMMAND_KINDS, COMMAND_TTL_S, new_timeuuid};
 pub use registry::ClaimResult;
 pub use rows::*;
 pub use telemetry::{days_between, event_uuid, months_between};
@@ -60,6 +62,15 @@ pub(crate) struct Prepared {
     pub sites_by_org: PreparedStatement,
     pub put_case: PreparedStatement,
     pub cases_by_site: PreparedStatement,
+    pub get_case: PreparedStatement,
+    pub ack_case: PreparedStatement,
+    pub note_case: PreparedStatement,
+    pub rename_device: PreparedStatement,
+    pub put_command: PreparedStatement,
+    pub commands: PreparedStatement,
+    pub command_sent: PreparedStatement,
+    pub command_done: PreparedStatement,
+    pub unclaim_device: PreparedStatement,
 }
 
 impl Store {

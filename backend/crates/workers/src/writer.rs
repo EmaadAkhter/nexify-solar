@@ -61,6 +61,9 @@ pub async fn handle(ctx: &Ctx, tel: &Telemetry) -> Result<()> {
             if e.kind == "inventory" {
                 write_inventory(ctx, dev, e).await?;
             }
+            if e.kind == "command" {
+                record_command(ctx, dev, e).await?;
+            }
             if e.kind == "boot"
                 && let Some(fw) = &tel.fw
             {
@@ -111,4 +114,22 @@ async fn write_inventory(ctx: &Ctx, dock: &str, e: &domain::DeviceEvent) -> Resu
             .await?;
     }
     Ok(())
+}
+
+/// The dock reports what it did with a console command:
+/// `{"type":"command","data":{"id":"<uuid>","status":"done|failed","result":"..."}}`
+async fn record_command(ctx: &Ctx, dock: &str, e: &domain::DeviceEvent) -> Result<()> {
+    let s = |k: &str| e.data.get(k).and_then(|v| v.as_str()).unwrap_or("");
+    let Ok(id) = uuid::Uuid::parse_str(s("id")) else {
+        return Ok(());
+    };
+    let status = match s("status") {
+        "done" => "done",
+        "failed" => "failed",
+        _ => return Ok(()),
+    };
+    let result: String = s("result").chars().take(200).collect();
+    ctx.store
+        .command_done(dock, scylla::value::CqlTimeuuid::from(id), status, &result)
+        .await
 }

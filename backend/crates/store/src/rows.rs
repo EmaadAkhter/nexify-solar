@@ -314,7 +314,7 @@ pub struct SiteRow {
     pub demo: Option<bool>,
 }
 
-#[derive(Debug, Clone, SerializeRow, DeserializeRow)]
+#[derive(Debug, Clone, DeserializeRow)]
 pub struct CaseRow {
     pub site_id: String,
     pub case_id: scylla::value::CqlTimeuuid,
@@ -324,4 +324,26 @@ pub struct CaseRow {
     pub title: Option<String>,
     pub outcome: Option<String>,
     pub steps: Option<String>,
+    /// Set by people in the console; never written by the cases worker.
+    pub acked_at: Option<DateTime<Utc>>,
+    pub acked_by: Option<String>,
+    pub notes: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Serialize, DeserializeRow)]
+pub struct CommandRow {
+    pub device_id: String,
+    #[serde(serialize_with = "ser_uuid")]
+    pub cmd_id: scylla::value::CqlTimeuuid,
+    pub kind: Option<String>,
+    pub status: Option<String>,
+    pub created_at: Option<DateTime<Utc>>,
+    pub created_by: Option<String>,
+    pub sent_at: Option<DateTime<Utc>>,
+    pub done_at: Option<DateTime<Utc>>,
+    pub result: Option<String>,
+}
+
+fn ser_uuid<S: serde::Serializer>(u: &scylla::value::CqlTimeuuid, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_str(&uuid::Uuid::from(*u).to_string())
 }
