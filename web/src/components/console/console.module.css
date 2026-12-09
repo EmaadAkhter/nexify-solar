@@ -129,3 +129,53 @@
   .main { padding: 18px; }
 }
 @media (max-width: 560px) { .witnesses { grid-template-columns: 1fr; } .barNav { display: none; } }
+
+/* ---- Forms: sign in, add device ------------------------------------------- */
+.formPage { max-width: 640px; }
+.formPage h1 { font-size: clamp(1.8rem, 3vw, 2.4rem); font-stretch: 125%; }
+.formLede { color: var(--ink-2); font-size: 17px; margin-top: 10px; max-width: 56ch; }
+.form { display: grid; gap: 16px; margin-top: 24px; }
+.field { display: grid; gap: 6px; font-size: 15px; }
+.field > span { color: var(--ink-2); font-weight: 600; }
+.field small { color: var(--ink-3); font-size: 13px; }
+.field input, .field select {
+  font: inherit; font-size: 16px; color: var(--ink); background: var(--paper-2);
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 11px 12px;
+}
+.field input:focus-visible, .field select:focus-visible { outline: 2px solid var(--sun); outline-offset: 1px; }
+.codeInput { font-family: ui-monospace, "SF Mono", Menlo, monospace !important; font-size: 26px !important; letter-spacing: 0.12em; max-width: 260px; text-transform: uppercase; }
+.fieldGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.choice { border: 0; padding: 0; display: flex; gap: 22px; font-size: 15px; }
+.choice legend { color: var(--ink-2); font-weight: 600; margin-bottom: 8px; }
+.choice label { display: inline-flex; gap: 8px; align-items: center; }
+.primaryBtn {
+  justify-self: start; font: inherit; font-weight: 700; font-size: 16px; color: #0b1531; background: var(--sun);
+  border: 0; padding: 12px 22px; cursor: pointer; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+.primaryBtn:disabled { opacity: 0.6; cursor: progress; }
+.primaryBtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.formError { color: var(--c-wiring); font-weight: 600; margin-top: 14px; }
+.addFlow { margin-top: 8px; }
+.flowSteps { display: flex; gap: 8px; list-style: none; padding: 0; margin: 22px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.flowSteps li { padding: 6px 12px; background: var(--paper-2); color: var(--ink-3); }
+.flowSteps li[data-state="now"] { background: var(--sun); color: #0b1531; }
+.flowSteps li[data-state="done"] { color: var(--v-healthy); }
+.found { display: flex; gap: 14px; align-items: center; padding: 14px 16px; background: var(--paper-2); border-left: 4px solid var(--v-healthy); }
+.found div { display: grid; gap: 2px; }
+.found span { color: var(--ink-2); font-size: 14px; }
+.foundMark { width: 26px; height: 26px; background: var(--v-healthy); --chamfer: 6px; }
+.addBtn { text-decoration: none; font-weight: 700; color: #0b1531 !important; background: var(--sun); padding: 6px 12px; }
+
+/* ---- Hardware table -------------------------------------------------------- */
+.hw { width: 100%; border-collapse: collapse; font-size: 15px; }
+.hw th { text-align: left; color: var(--ink-3); font-weight: 600; font-size: 13px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.hw td { padding: 10px; border-bottom: 1px solid var(--line); }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 14px; }
+.check { color: var(--sun-ink); font-family: var(--font); font-weight: 600; }
+.hwState { font-weight: 600; }
+.hwState[data-ok="true"] { color: var(--v-healthy); }
+.hwState[data-ok="false"] { color: var(--c-wiring); }
+.hwState[data-ok="true"]::before { content: "● "; }
+.hwState[data-ok="false"]::before { content: "○ "; }
+.muted { color: var(--ink-2); }
+@media (max-width: 640px) { .fieldGrid { grid-template-columns: 1fr; } .hw th:nth-child(4), .hw td:nth-child(4) { display: none; } }

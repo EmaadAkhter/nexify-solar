@@ -89,6 +89,7 @@ export interface SiteSummary {
   inrLostPerDay: number;
   robot: RobotState;
   nextCleanAt: number | null;
+  deviceId?: string | null;
 }
 
 export interface SunClockCell { day: number; hour: number; loss: number | null }
@@ -105,4 +106,18 @@ export interface SiteDetail extends SiteSummary {
   cases: CaseFile[];
   robotProgress: number;
   tariff: number;
+  // Live sites only (Rust API): the site's devices and what is attached to the dock.
+  devices?: { device_id: string; kind: string | null; name: string | null }[];
+  attachments?: Attachment[];
+  boxCheck?: string | null;
+}
+
+export interface Attachment {
+  dock_id: string;
+  slot: string;
+  kind: string | null;
+  serial: string | null;
+  status: string | null;
+  first_seen: string | null;
+  last_seen: string | null;
 }

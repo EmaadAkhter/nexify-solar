@@ -182,6 +182,15 @@ pub async fn detail(
     let witnesses = views::witnesses(raw.last(), sum.verdict);
     let attachments = st.attachments(&dev).await?;
     let devices = st.site_devices(&id).await?;
+    // The box's pairing check code, so the installer can compare it with the box screen.
+    let box_check = st
+        .recent_events(&dev, 100)
+        .await?
+        .into_iter()
+        .find(|e| e.r#type == "box_paired")
+        .and_then(|e| e.data)
+        .and_then(|d| serde_json::from_str::<Value>(&d).ok())
+        .and_then(|d| d.get("check").and_then(|c| c.as_str()).map(str::to_owned));
 
     let mut v = serde_json::to_value(&sum).map_err(anyhow::Error::from)?;
     let extra = json!({
@@ -198,6 +207,7 @@ pub async fn detail(
         "tariff": site.tariff_inr.unwrap_or(views::DEFAULT_TARIFF),
         "devices": devices,
         "attachments": attachments,
+        "boxCheck": box_check,
     });
     if let (Value::Object(a), Value::Object(b)) = (&mut v, extra) {
         a.extend(b);

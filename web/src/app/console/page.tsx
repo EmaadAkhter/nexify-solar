@@ -1,4 +1,5 @@
 import { getFleet, liveConfigured } from "@/lib/data";
+import { signedIn } from "@/lib/access";
 import { FleetList } from "@/components/console/FleetList";
 import { inr } from "@/lib/format";
 import { needsAttention } from "@/lib/verdicts";
@@ -7,7 +8,7 @@ import s from "@/components/console/console.module.css";
 export const dynamic = "force-dynamic";
 
 export default async function FleetPage() {
-  const sites = await getFleet();
+  const sites = await getFleet({ live: await signedIn() });
   const attention = sites.filter((x) => needsAttention(x.verdict));
   const lost = attention.reduce((a, x) => a + x.inrLostPerDay, 0);
   const dust = sites.filter((x) => x.verdict === "dust").length;

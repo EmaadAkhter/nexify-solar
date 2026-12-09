@@ -6,6 +6,7 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { demoDay, demoFleet, demoSite } from "./demo";
+import { apiConfigured, apiGet } from "./api";
 import { needsAttention } from "./verdicts";
 import type {
   Action, CaseFile, Cause, Reading, RiverBucket, RobotState, SiteDetail, SiteSummary,
@@ -23,7 +24,7 @@ export function db(): SupabaseClient | null {
   return client;
 }
 
-export function liveConfigured() { return db() !== null; }
+export function liveConfigured() { return apiConfigured() || db() !== null; }
 
 // ---------------------------------------------------------------------------
 interface DbSite { id: string; name: string; city: string | null; system_kw: number | null; installer: string | null; tariff_inr: number | null }
@@ -210,13 +211,39 @@ function casesFromEvents(ev: DbEvent[]): CaseFile[] {
 }
 
 // ---------------------------------------------------------------------------
-export async function getFleet(): Promise<SiteSummary[]> {
-  const live = await liveSummaries().catch(() => []);
+// ---------------------------------------------------------------------------
+// Rust backend: it already returns SiteSummary / SiteDetail shapes.
+type ApiDetail = Partial<SiteDetail> & { summary?: SiteSummary; empty?: boolean };
+
+async function apiSummaries(): Promise<SiteSummary[]> {
+  return apiGet<SiteSummary[]>("/v1/sites");
+}
+
+async function apiDetail(id: string): Promise<SiteDetail | null> {
+  const d = await apiGet<ApiDetail>(`/v1/sites/${encodeURIComponent(id)}`);
+  if (d.empty && d.summary) {
+    // A site with no dock yet: an empty page that says so.
+    return { ...d.summary, unit: "W", readings: [], river: [], riverTotalsKwh: { actual: 0, wiring: 0, shade: 0, dust: 0, unexplained: 0, cloud: 0 },
+      sweep: null, baseline: null, sunClock: [], witnesses: [], cases: [], robotProgress: 0, tariff: TARIFF, devices: [], attachments: [] };
+  }
+  return d as SiteDetail;
+}
+
+/** Live sites (Rust API, else Supabase), then the simulated demo fleet. */
+export async function getFleet(opts: { live?: boolean } = {}): Promise<SiteSummary[]> {
+  const live = opts.live === false ? [] : await (apiConfigured() ? apiSummaries() : liveSummaries()).catch((e) => {
+    console.error("[data] live fleet unavailable:", e instanceof Error ? e.message : e);
+    return [];
+  });
   return [...live, ...demoFleet(Date.now(), TARIFF)];
 }
 
-export async function getSite(id: string): Promise<SiteDetail | null> {
+export async function getSite(id: string, opts: { live?: boolean } = {}): Promise<SiteDetail | null> {
   const demo = demoSite(id, Date.now(), TARIFF);
   if (demo) return demo;
-  return liveDetail(id).catch(() => null);
+  if (opts.live === false) return null;
+  return (apiConfigured() ? apiDetail(id) : liveDetail(id)).catch((e) => {
+    console.error("[data] live site unavailable:", e instanceof Error ? e.message : e);
+    return null;
+  });
 }

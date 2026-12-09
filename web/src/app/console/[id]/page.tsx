@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { signedIn } from "@/lib/access";
 import { getSite } from "@/lib/data";
 import { ACTION, VERDICT } from "@/lib/verdicts";
 import { ago, day, inr, kwh, pct, time } from "@/lib/format";
@@ -10,13 +11,16 @@ import { IvFingerprint } from "@/components/console/IvFingerprint";
 import { SunClock } from "@/components/console/SunClock";
 import { CaseFiles } from "@/components/console/CaseFiles";
 import { RobotRail } from "@/components/console/RobotRail";
+import { Hardware } from "@/components/console/Hardware";
 import s from "@/components/console/console.module.css";
 
 export const dynamic = "force-dynamic";
 
 export default async function SitePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const site = await getSite(id);
+  const inside = await signedIn();
+  const site = await getSite(id, { live: inside });
+  if (!site && !inside) redirect(`/console/login?next=${encodeURIComponent(`/console/${id}`)}`);
   if (!site) notFound();
   const v = VERDICT[site.verdict];
   const { start, label } = demoDay(Date.now());
@@ -82,6 +86,16 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
           <RobotRail state={site.robot} progress={site.robotProgress} nextCleanAt={site.nextCleanAt} />
         </div>
       </section>
+
+      {site.live && site.attachments && (
+        <section className={s.panel}>
+          <div className={s.panelHead}>
+            <h2>Hardware</h2>
+            <p>What {site.deviceId ?? "the dock"} reports is connected to it.</p>
+          </div>
+          <Hardware attachments={site.attachments} boxCheck={site.boxCheck} />
+        </section>
+      )}
     </div>
   );
 }
