@@ -54,13 +54,16 @@ function Driver({ state, still, onTick, onSlow, onReady, wide }: {
   useFrame((_, dt) => {
     if (still === undefined) {
       clock.current += Math.min(dt, 0.1);
-      // Watch the first ~70 frames: if the device can't keep up, go back to the poster.
+      // Watch ~60 frames once the scene has settled: if the device can't keep up, go
+      // back to the poster. The median, not the mean, so one-off stalls (shader
+      // compiles when the model and its lighting first appear, a tab switch) don't
+      // count as a slow device.
       const f = frames.current;
-      if (f.length < 70) {
+      if (f.length < 90) {
         f.push(dt);
-        if (f.length === 70) {
-          const avg = f.slice(10).reduce((a, b) => a + b, 0) / 60;
-          if (avg > 1 / 24) onSlow?.();
+        if (f.length === 90) {
+          const steady = f.slice(30).sort((a, b) => a - b);
+          if (steady[steady.length >> 1] > 1 / 20) onSlow?.();
         }
       }
     }
@@ -112,10 +115,10 @@ export default function HeroScene({ active = true, still, onTick, onSlow, onRead
         <boxGeometry args={[14, 0.56, 0.22]} />
         <meshStandardMaterial color="#7a7e88" roughness={0.9} />
       </mesh>
-      <StudioLight intensity={0.45} />
       <fog attach="fog" args={["#201e1b", 9, 20]} />
       {/* The driver mounts with the model, so the first frame it reports has the robot in it. */}
       <Suspense fallback={null}>
+        <StudioLight intensity={0.45} />
         <DockModel state={state} />
         <Driver state={state} still={still} onTick={onTick} onSlow={onSlow} onReady={onReady} wide={wide} />
       </Suspense>
