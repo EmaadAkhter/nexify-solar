@@ -1,8 +1,10 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { deviceTier } from "@/lib/device";
+import { IvRidge } from "./IvRidge";
 import type { IvDay } from "@/lib/types";
-import { toGrid } from "./IvSurface";
+import { toGrid } from "./ivGrid";
 import s from "./console.module.css";
 
 const IvSurface = dynamic(() => import("./IvSurface"), { ssr: false, loading: () => <div className={s.ivLoading} /> });
@@ -16,6 +18,16 @@ export function IvHistory({ days }: { days: IvDay[] }) {
   const [pitch, setPitch] = useState(0.5);
   const [table, setTable] = useState(false);
   const drag = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
+  // The 3D surface only on machines that can afford it, and only once it is
+  // close to the screen; everyone else gets the 2D ridge map.
+  const stage = useRef<HTMLDivElement>(null);
+  const [three, setThree] = useState(false);
+  useEffect(() => {
+    if (deviceTier() !== "full" || !stage.current) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setThree(true); io.disconnect(); } }, { rootMargin: "400px 0px" });
+    io.observe(stage.current);
+    return () => io.disconnect();
+  }, []);
 
   if (days.length < 2) return <p className={s.muted}>The history fills in after two days of sweeps.</p>;
   const d = days[sel], first = days[0];
@@ -25,10 +37,13 @@ export function IvHistory({ days }: { days: IvDay[] }) {
   return (
     <div className={s.ivWrap}>
       <div
+        ref={stage}
         className={s.ivStage}
+        data-flat={three ? undefined : ""}
         role="img"
-        aria-label={`I–V curves for ${days.length} days, ${fmtDay(first.t)} to ${fmtDay(days[days.length - 1].t)}. Drag to turn.`}
-        onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture?.(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, yaw, pitch }; }}
+        aria-label={`I–V curves for ${days.length} days, ${fmtDay(first.t)} to ${fmtDay(days[days.length - 1].t)}.${three ? " Drag to turn." : ""}`}
+        onPointerDown={(e) => {
+          if (!three) return; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, yaw, pitch }; }}
         onPointerMove={(e) => {
           if (!drag.current) return;
           setYaw(drag.current.yaw + (e.clientX - drag.current.x) * 0.008);
@@ -37,10 +52,11 @@ export function IvHistory({ days }: { days: IvDay[] }) {
         onPointerUp={() => { drag.current = null; }}
         onPointerCancel={() => { drag.current = null; }}
       >
-        <IvSurface grid={grid} selected={sel} yaw={yaw} pitch={pitch} />
+        {three ? <IvSurface grid={grid} selected={sel} yaw={yaw} pitch={pitch} /> : <IvRidge grid={grid} selected={sel} />}
         <span className={s.ivAxis} style={{ left: 14, bottom: 10 }}>volts →</span>
         <span className={s.ivAxis} style={{ right: 14, bottom: 10 }}>older ← days → today</span>
         <span className={s.ivAxis} style={{ left: 14, top: 10 }}>↑ amps (at 1000 W/m²)</span>
+        {three && <span className={s.ivAxis} style={{ right: 14, top: 10 }}>Drag to turn</span>}
       </div>
 
       <div className={s.ivControls}>

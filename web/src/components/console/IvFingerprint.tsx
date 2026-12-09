@@ -9,12 +9,14 @@ import { line, curveMonotoneX } from "d3-shape";
 import type { Sweep } from "@/lib/types";
 import { dayTime } from "@/lib/format";
 import s from "./console.module.css";
+import { useFit } from "./useFit";
 
 const W = 560, H = 300, M = { t: 18, r: 18, b: 40, l: 48 };
 
 export function IvFingerprint({ sweep, baseline }: { sweep: Sweep | null; baseline: Sweep | null }) {
   const ref = useRef<SVGSVGElement>(null);
   const [hv, setHv] = useState<number | null>(null);
+  const fit = useFit(ref, W);
   const geo = useMemo(() => {
     if (!sweep) return null;
     const vmax = Math.max(...sweep.v, ...(baseline?.v ?? [0])) * 1.04;
@@ -48,7 +50,7 @@ export function IvFingerprint({ sweep, baseline }: { sweep: Sweep | null; baseli
 
   return (
     <figure className={s.figure}>
-      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className={s.svg} onPointerMove={onMove} onPointerLeave={() => setHv(null)}
+      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className={s.svg} style={fit.style} onPointerMove={onMove} onPointerLeave={() => setHv(null)}
         role="img" aria-label="Latest I–V curve against the clean baseline">
         {y.ticks(4).map((t) => (
           <g key={t}>

@@ -4,11 +4,12 @@
 // sunlight should give in that hour (clouds are already excluded). A shadow
 // that falls at the same time every day shows up as a spoke; dust shows up as
 // rings getting brighter day by day; a wiring fault as a sudden bright ring.
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { scaleLinear } from "d3-scale";
 import { arc } from "d3-shape";
 import type { SunClockCell } from "@/lib/types";
 import s from "./console.module.css";
+import { useFit } from "./useFit";
 
 const W = 520, H = 300, CX = W / 2, CY = 270, R0 = 70, R1 = 238;
 const H0 = 6, H1 = 19;
@@ -16,6 +17,8 @@ const H0 = 6, H1 = 19;
 export function SunClock({ cells, dayLabels }: { cells: SunClockCell[]; dayLabels: string[] }) {
   const dayLabel = (d: number) => dayLabels[d + dayLabels.length - 1] ?? "";
   const [hv, setHv] = useState<SunClockCell | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const fit = useFit(svgRef, W, 1.6);
   const days = useMemo(() => Array.from(new Set(cells.map((c) => c.day))).sort((a, b) => a - b), [cells]);
   const ringW = (R1 - R0) / Math.max(1, days.length);
   const color = scaleLinear<string>().domain([0, 4, 20]).range(["#2b2824", "#7a6a4f", "#f5f2eb"]).clamp(true);
@@ -24,7 +27,7 @@ export function SunClock({ cells, dayLabels }: { cells: SunClockCell[]; dayLabel
 
   return (
     <figure className={s.figure}>
-      <svg viewBox={`0 0 ${W} ${H}`} className={s.svg} role="img" aria-label="Hourly loss over the last 14 days, drawn on the sun's arc">
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className={s.svg} style={fit.style} role="img" aria-label="Hourly loss over the last 14 days, drawn on the sun's arc">
         {cells.map((c) => {
           const di = days.indexOf(c.day);
           const d = mk({

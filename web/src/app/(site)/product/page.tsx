@@ -59,10 +59,10 @@ export default function Product() {
 
       <section className={`wrap ${s.section}`} aria-labelledby="specs-title">
         <div className={s.sectionHead}><h2 id="specs-title">Specifications</h2><p>What is built on the prototype today, and what is still a target we are measuring.</p></div>
-        <div className={s.tableWrap} tabIndex={0} role="region" aria-label="Specifications, scrolls sideways">
-          <table className={s.table}>
+        <div className={s.tableWrap} tabIndex={0} role="region" aria-label="Specifications">
+          <table className={`${s.table} ${s.stack}`}>
             <thead><tr><th scope="col">What</th><th scope="col">How</th><th scope="col">Performance</th><th scope="col">Status</th></tr></thead>
-            <tbody>{SPECS.map((r) => <tr key={r[0]}><th scope="row">{r[0]}</th><td>{r[1]}</td><td>{r[2]}</td><td><span className={s.status} data-s={r[3]}>{r[3]}</span></td></tr>)}</tbody>
+            <tbody>{SPECS.map((r) => <tr key={r[0]}><th scope="row">{r[0]}</th><td data-label="How">{r[1]}</td><td data-label="Performance">{r[2]}</td><td data-label="Status" className={s.stackTag}><span className={s.status} data-s={r[3]}>{r[3]}</span></td></tr>)}</tbody>
           </table>
         </div>
         <p className={s.tableNote}>
