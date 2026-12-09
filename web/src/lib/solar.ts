@@ -63,9 +63,11 @@ export function ivCurve(opts: {
     if (sf > 0) v = vAt(i, 1, vocG * (1 - sf)) + vAt(i, sl, vocG * sf);
     else v = vAt(i, 1, vocG);
     v -= i * rs;
-    if (v < 0) continue;
+    if (v < 0) continue;   // the capacitor starts at 0 V: points below it are never seen
     V.push(v); I.push(i);
   }
+  // A real sweep starts at 0 V: extend the curve flat to the axis if series resistance cut it short.
+  if (V.length && V[0] > 0.02 * vocG) { V.unshift(0); I.unshift(I[0]); }
   return { v: V, i: I };
 }
 

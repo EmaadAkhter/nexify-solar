@@ -110,13 +110,13 @@ function makeSweep(site: DemoSite, g: number, t: number, losses: Losses, clean: 
   const shaded = !clean && site.scenario === "shade";
   const curve = ivCurve({
     isc: MODULE.isc * scale, voc: MODULE.voc, imp: MODULE.imp * scale, vmp: MODULE.vmp, g, tCell: tc, points: 140,
-    shadeFraction: shaded ? 1 / 3 : 0, shadeLevel: 0.4, extraRs: !clean && site.scenario === "wiring" ? 0.9 : 0,
+    shadeFraction: shaded ? 1 / 3 : 0, shadeLevel: 0.4, extraRs: !clean && site.scenario === "wiring" ? 0.35 : 0,
   });
   const s = summariseIv(curve.v, curve.i);
   const ref = summariseIv(ivCurve({ ...MODULE, g, tCell: tc, points: 140 }).v, ivCurve({ ...MODULE, g, tCell: tc, points: 140 }).i);
   return {
     t, g, voc: s.voc, isc: s.isc, pmax: s.pmax, vmp: s.vmp, imp: s.imp, ff: s.ff,
-    rs: !clean && site.scenario === "wiring" ? 1.32 : 0.42,
+    rs: !clean && site.scenario === "wiring" ? 0.77 : 0.42,
     humps: shaded ? 2 : 1, pexp: ref.pmax, v: curve.v, i: curve.i,
   };
 }
@@ -178,7 +178,7 @@ function simulate(site: DemoSite, now: number, tariff: number): SiteDetail {
   const sunClock: SunClockCell[] = [];
   for (let d = -13; d <= 0; d++) {
     for (let hr = 6; hr <= 18; hr++) {
-      if (d === 0 && start + (hr + 1) * 3600000 - IST > end) { sunClock.push({ day: d, hour: hr, loss: null }); continue; }
+      if (d === 0 && start + (hr + 1) * 3600000 > end) { sunClock.push({ day: d, hour: hr, loss: null }); continue; }
       const L = lossesAt(site, hr + 0.5, d, stepAt);
       const tot = 1 - (1 - L.dust) * (1 - L.shade) * (1 - L.wiring) * (1 - L.unexplained);
       const rr = rng(hash(site.id + d + "x" + hr))();
@@ -236,7 +236,7 @@ function simulate(site: DemoSite, now: number, tariff: number): SiteDetail {
       steps: [
         { t: at(stepAt), text: "Output fell 34% in one step. Sunlight steady (±2%)." },
         { t: at(stepAt + 0.006), text: "Confirmed on the next reading. Skipped the 10-minute filter." },
-        { t: at(stepAt + 0.25), text: "I–V sweep: series resistance up from 0.42 to 1.32 Ω. No shading step, no dust." },
+        { t: at(stepAt + 0.25), text: "I–V sweep: series resistance up from 0.42 to 0.77 Ω. No shading step, no dust." },
         { t: at(stepAt + 0.26), text: "Technician request raised: check MC4 connectors on string 2." },
       ] });
   if (site.scenario === "shade")

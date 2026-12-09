@@ -3,9 +3,9 @@
 // so it is not stored here.
 #pragma once
 
-// Cloud ingest endpoint (Supabase Edge Function, see web/supabase/functions/ingest)
-#define CLOUD_INGEST_URL  "https://YOUR-PROJECT.supabase.co/functions/v1/ingest"
-// Per-device key, created with the SQL in web/supabase/seed.sql
+// Cloud ingest endpoint: the web app's /api/ingest route once it is deployed (see web/README.md)
+#define CLOUD_INGEST_URL  "https://YOUR-APP.vercel.app/api/ingest"
+// Per-device key: the same text you put in web/supabase/schema.sql (sha256 is stored there)
 #define CLOUD_DEVICE_ID   "dock-01"
 #define CLOUD_DEVICE_KEY  "change-me"
 
