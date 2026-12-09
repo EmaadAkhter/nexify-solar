@@ -5,10 +5,11 @@
 // scripts/fusion/f3d_to_glb.py turns the .f3d into public/media/robot.glb.gz.
 // Shared by the home hero and the product viewer. Everything animatable is
 // driven by a `State` ref, so the scene never re-renders React to move.
-import { useFrame } from "@react-three/fiber";
-import { use, useMemo, useRef, type MutableRefObject } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { use, useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 export const MODEL_URL = "/media/robot.glb.gz";
 
@@ -146,6 +147,24 @@ function useParts(source: THREE.Group): Parts {
   }, [source]);
 }
 
+/**
+ * A soft studio reflection for the metal parts. Without one, metallic
+ * materials have nothing to reflect and render near-black. Built in code
+ * (no HDR file to fetch).
+ */
+export function StudioLight({ intensity = 1 }: { intensity?: number }) {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    const pm = new THREE.PMREMGenerator(gl);
+    const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = env;
+    scene.environmentIntensity = intensity;
+    pm.dispose();
+    return () => { scene.environment = null; env.dispose(); };
+  }, [gl, scene, intensity]);
+  return null;
+}
+
 const spin = new THREE.Quaternion();
 const Y = new THREE.Vector3(0, 1, 0);
 
@@ -160,10 +179,11 @@ export function DockModel({ state }: { state: S }) {
       const b = o.userData.base as THREE.Vector3 | undefined;
       if (b) o.position.copy(b).addScaledVector(up, d * e);
     };
-    lift(parts.cover, 0.2, NORMAL);
-    lift(parts.drive, 0.1, NORMAL);
-    lift(parts.dockCover, 0.24, Y);
-    for (const o of parts.refplate) lift(o, 0.08, NORMAL);
+    // Straight up, in steps, so no part passes through another from any side.
+    lift(parts.cover, 0.34, Y);
+    lift(parts.drive, 0.16, Y);
+    lift(parts.dockCover, 0.46, Y);
+    for (const o of parts.refplate) lift(o, 0.1, NORMAL);
     if (st.brushOn) angle.current += Math.min(dt, 0.05) * 16;
     parts.brush.quaternion.copy(parts.brushBase).multiply(spin.setFromAxisAngle(Y, angle.current));
     if (parts.twin) parts.twin.emissiveIntensity = 0.6 * (1 - clamp01(st.twinDim));

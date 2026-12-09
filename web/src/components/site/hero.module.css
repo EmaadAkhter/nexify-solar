@@ -66,3 +66,8 @@
   .readout { justify-self: end; margin: 0; width: 20rem;
     background: rgb(43 40 36 / 0.96); }
 }
+
+/* Once the 3D is showing, the still under it must go: the canvas is transparent, and a
+   still from another angle or state would show through around the model. */
+.poster { transition: visibility 0s linear var(--dur-3); }
+.hero[data-mode="live"] .poster { visibility: hidden; }
