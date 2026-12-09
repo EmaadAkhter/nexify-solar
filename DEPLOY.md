@@ -50,6 +50,18 @@ simulator run all the time), region `sin` (Singapore, the closest Fly region; th
 written every 15 s, to stay well inside the database's free request units. To turn the demo docks
 off, set `SIMULATOR = "off"` in `fly.toml` and `fly deploy`.
 
+## 2b. Backend without a card: Render (instead of Fly.io)
+
+Fly.io needs a card on the account. Render's free plan doesn't, but it sleeps after 15
+minutes without requests and takes about a minute to wake (the demo docks catch up from
+the database when it does). `render.yaml` in the repo root describes the service.
+
+1. Sign up at <https://dashboard.render.com/register> with GitHub, and allow Render access to `nexify-solar`.
+2. **New → Blueprint** → pick `nexify-solar` → Render reads `render.yaml`.
+3. Fill in the secrets it asks for: `DATABASE_URL`, `DEVICE_MASTER_KEY`, `CONSOLE_TOKEN`,
+   `PROVISION_TOKEN`, `CONSOLE_URL` (your Vercel URL). **Apply**. The first build takes ~10 minutes.
+4. Check `https://nexify-api-XXXX.onrender.com/v1/health`, and use that URL as `NEXIFY_API_URL` below.
+
 ## 3. Website: Vercel
 
 1. Sign up at <https://vercel.com/signup> with GitHub and **Add New → Project** → import `nexify-solar`.

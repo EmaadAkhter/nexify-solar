@@ -1,0 +1,41 @@
+# Render blueprint: the Nexify backend on Render's free plan (no card needed).
+# Render → New → Blueprint → pick this repo; it asks for the secret values below.
+# Free web services sleep after 15 min without requests and wake in about a minute;
+# the demo simulator fills in the gap from the database when it wakes.
+services:
+  - type: web
+    name: nexify-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile.fly
+    dockerContext: .
+    healthCheckPath: /v1/health
+    envVars:
+      - key: BIND
+        value: 0.0.0.0:10000
+      - key: NATS_DIR
+        value: /tmp/nats
+      - key: TZ_OFFSET_MIN
+        value: "330"
+      - key: CONSOLE_ORG
+        value: nexify-demo
+      - key: SIMULATOR
+        value: "on"
+      - key: SAMPLE_S
+        value: "30"
+      - key: ROLLUP_FLUSH_MS
+        value: "15000"
+      - key: DB_POOL
+        value: "5"
+      - key: DATABASE_URL
+        sync: false
+      - key: DEVICE_MASTER_KEY
+        sync: false
+      - key: CONSOLE_TOKEN
+        sync: false
+      - key: PROVISION_TOKEN
+        sync: false
+      - key: CONSOLE_URL
+        sync: false
