@@ -1,0 +1,343 @@
+#include "app.h"
+#include <time.h>
+#include "config.h"
+#include "settings.h"
+#include "outputs.h"
+#include "robot.h"
+#include "link.h"
+#include "cloud.h"
+#include "solar.h"
+#include "compat.h"
+
+AppState app;
+PvModel pvModel;
+Diagnosis diagnosis;
+
+static uint32_t lastRead = 0, lastLink = 0;
+static NxVerdict lastEventVerdict = NX_V_STARTING;
+static NxRobotState lastRobotState = NX_R_DOCKED;
+
+static uint32_t nowEpoch() { time_t t = time(nullptr); return t > 1700000000 ? (uint32_t)t : 0; }
+
+static String fmt(float v, int dp = 3) {
+  if (isnan(v) || isinf(v)) return "null";
+  return String(v, dp);
+}
+
+void appApplySettings() {
+  PvParams p;
+  p.iscStc = PANEL_ISC_STC; p.vocStc = PANEL_VOC_STC;
+  p.impStc = settings.impStc; p.vmpStc = settings.vmpStc;
+  p.calFactor = settings.prCal;
+  pvModel.setParams(p);
+}
+
+static void queueEvent(const char *type, const String &dataJson) {
+  uint32_t t = nowEpoch();
+  if (!t) return;
+  cloudQueue(String("{\"k\":\"e\",\"t\":") + t + ",\"type\":\"" + type + "\",\"data\":" + dataJson + "}");
+}
+
+void appBegin() {
+  appApplySettings();
+  queueEvent("boot", "{}");
+}
+
+// ---------------------------------------------------------------------------
+// Cleaning window: dawn or dusk, when the glass is cool and output is small.
+static bool inCleanWindow(float elev) {
+  return elev <= CLEAN_WINDOW_MAX_ELEV && elev >= CLEAN_WINDOW_MIN_ELEV;
+}
+
+static uint32_t findNextWindow(uint32_t from) {
+  if (!from) return 0;
+  for (uint32_t t = from; t < from + 36UL * 3600UL; t += 300) {
+    float e = sunPosition(t, SITE_LAT, SITE_LON).elevationDeg;
+    if (inCleanWindow(e)) {
+      // prefer evening (sun going down) or morning equally: first window wins
+      return t;
+    }
+  }
+  return 0;
+}
+
+bool appRequestClean(const char *trigger, const char **reason) {
+  bool ok = robotStartClean(reason);
+  if (ok) {
+    app.cleanTrigger = trigger;
+    app.preCleanPr = app.diag.pr;
+    queueEvent("clean_start", String("{\"trigger\":\"") + trigger + "\",\"pr\":" + fmt(app.diag.pr) +
+                              ",\"loss_pct\":" + fmt(app.diag.lossPct, 1) + "}");
+  }
+  return ok;
+}
+
+// ---------------------------------------------------------------------------
+bool appRunSweep(bool verbose) {
+  if (robotBusy()) { if (verbose) Serial.println("sweep: robot is moving"); return false; }
+  float tCell = cellTempFromBack(isnan(app.last.tPanel) ? 30.0f : app.last.tPanel, app.last.gClean);
+  float pmaxExp = pvModel.expectedPmax(app.last.gClean, tCell);
+  bool ok = runIvSweep(app.sweep, app.last.gClean, tCell, pmaxExp);
+  app.lastSweepMs = millis();
+  if (!ok) {
+    if (verbose) Serial.printf("sweep failed: %s\n", app.sweep.error);
+    return false;
+  }
+  app.haveSweep = true;
+  const IvSummary &s = app.sweep.summary;
+  if (verbose)
+    Serial.printf("sweep: %u pts in %u ms | Voc %.2f V  Isc %.3f A  Pmax %.2f W (expected %.2f)  "
+                  "Vmp %.2f  Imp %.3f  FF %.2f  Rs %.2f ohm  humps %d\n",
+                  app.sweep.n, app.sweep.durationMs, s.voc, s.isc, s.pmax, pmaxExp,
+                  s.vmp, s.imp, s.fillFactor, s.rsOhm, s.humps);
+  uint32_t t = app.sweep.epoch;
+  if (t) {
+    String j; j.reserve(64 + app.sweep.nOut * 16);
+    j += "{\"k\":\"s\",\"t\":"; j += t;
+    j += ",\"g\":" + fmt(app.sweep.g, 0) + ",\"tc\":" + fmt(app.sweep.tCell, 1);
+    j += ",\"voc\":" + fmt(s.voc) + ",\"isc\":" + fmt(s.isc, 4) + ",\"pmax\":" + fmt(s.pmax);
+    j += ",\"vmp\":" + fmt(s.vmp) + ",\"imp\":" + fmt(s.imp, 4) + ",\"ff\":" + fmt(s.fillFactor);
+    j += ",\"rs\":" + fmt(s.rsOhm) + ",\"humps\":" + String(s.humps);
+    j += ",\"pexp\":" + fmt(pmaxExp) + ",\"ms\":" + String(app.sweep.durationMs);
+    j += ",\"v\":[";
+    for (int k = 0; k < app.sweep.nOut; k++) { if (k) j += ','; j += String(app.sweep.vOut[k], 2); }
+    j += "],\"i\":[";
+    for (int k = 0; k < app.sweep.nOut; k++) { if (k) j += ','; j += String(app.sweep.iOut[k], 4); }
+    j += "]}";
+    cloudQueue(j);
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+static void sense() {
+  Reading r = sensors.read();
+  app.last = r;
+  uint32_t t = r.epoch;
+  if (t) {
+    app.sunElev = sunPosition(t, SITE_LAT, SITE_LON).elevationDeg;
+    app.gClearSky = clearSkyPoa(t, SITE_LAT, SITE_LON, PANEL_TILT_DEG, PANEL_AZIMUTH_DEG);
+  } else {
+    // No clock yet: we can't know where the sun is. Judge on the cells alone.
+    app.sunElev = r.gClean > 50 ? 45 : -10;
+    app.gClearSky = 0;
+  }
+  app.gSky = skyIrradianceNow();
+
+  float tCell = cellTempFromBack(isnan(r.tPanel) ? 30.0f : r.tPanel, r.gClean);
+  app.pExp = pvModel.expectedLoadPower(r.gClean, tCell, LOAD_OHMS);
+
+  DiagInputs in;
+  in.t = millis() / 1000;
+  in.sunElevation = app.sunElev;
+  in.gClean = r.gClean; in.gTwin = r.gTwin;
+  in.gSky = app.gSky; in.gClearSky = app.gClearSky;
+  in.pMeas = r.panelP; in.pExp = app.pExp;
+  in.panelV = r.panelV; in.panelI = r.panelI;
+  in.soilingRatio = r.soilingRatio; in.dustIndex = r.dustIndex;
+  in.ivFresh = app.haveSweep && millis() - app.lastSweepMs < diagnosis.config().ivMaxAgeS * 1000UL;
+  if (in.ivFresh) in.iv = app.sweep.summary;
+  in.rsBaseline = settings.rsBaseline;
+  if (!r.panelOk || !r.refOk) {
+    app.diag = DiagResult(); app.diag.verdict = NX_V_UNCERTAIN;
+    app.diag.reason = !r.panelOk ? "Panel sensor (INA226) not answering." : "Reference cell ADC (ADS1115) not answering.";
+  } else if (robotBusy()) {
+    // The carriage shades the panel while it cleans: don't judge.
+    app.diag.reason = "Cleaning in progress.";
+  } else {
+    app.diag = diagnosis.update(in);
+  }
+}
+
+static void decide() {
+  NxVerdict v = app.diag.verdict;
+  RobotStatus rs = robotStatus();
+
+  if (v == NX_V_DUST && app.diag.lossPct >= CLEAN_LOSS_PCT) app.cleanPlanned = true;
+  if (v == NX_V_HEALTHY) app.cleanPlanned = false;
+
+  // Recovery check after a clean: average PR over 5 judged readings in good light.
+  if (app.verifying && v != NX_V_LOW_LIGHT && !isnan(app.diag.pr) && !robotBusy()) {
+    app.verifySum += app.diag.pr; app.verifyCount++;
+    if (app.verifyCount >= 5) {
+      float post = app.verifySum / app.verifyCount;
+      float pre = app.preCleanPr;
+      bool recovered = post >= 0.97f || (!isnan(pre) && post - pre >= 0.6f * (1.0f - pre));
+      queueEvent("recovery", String("{\"pre_pr\":") + fmt(pre) + ",\"post_pr\":" + fmt(post) +
+                             ",\"recovered\":" + (recovered ? "true" : "false") + "}");
+      Serial.printf("[app] recovery check: PR %.3f → %.3f, %s\n", pre, post,
+                    recovered ? "dust confirmed" : "output did not come back: cause was not dust");
+      app.verifying = false;
+    }
+  }
+
+  // Action shown to the owner
+  if (rs.state != NX_R_DOCKED && rs.state != NX_R_FAULT) app.action = NX_A_CLEANING;
+  else if (app.cleanPlanned) app.action = NX_A_CLEAN_SCHEDULED;
+  else if (v == NX_V_SHADE) app.action = NX_A_CHECK_SHADE;
+  else if (v == NX_V_WIRING) app.action = NX_A_CALL_INSTALLER;
+  else if (v == NX_V_REF_FAULT) app.action = NX_A_CLEAN_REF_CELL;
+  else if (app.verifying) app.action = NX_A_VERIFYING;
+  else app.action = NX_A_NONE;
+
+  // Automatic clean at the next dawn/dusk window
+  uint32_t t = app.last.epoch;
+  app.nextCleanEpoch = app.cleanPlanned ? findNextWindow(t) : 0;
+  if (app.cleanPlanned && rs.state == NX_R_DOCKED && t && inCleanWindow(app.sunElev) &&
+      (settings.lastCleanEpoch == 0 || t - settings.lastCleanEpoch > CLEAN_MIN_GAP_H * 3600UL)) {
+    const char *why;
+    if (appRequestClean("auto_dust", &why)) Serial.println("[app] dust confirmed, cleaning window open: robot started");
+  }
+}
+
+static void record() {
+  const Reading &r = app.last;
+  if (!r.epoch) return;
+  RobotStatus rs = robotStatus();
+  String j; j.reserve(360);
+  j += "{\"k\":\"r\",\"t\":"; j += r.epoch;
+  j += ",\"v\":" + fmt(r.panelV) + ",\"i\":" + fmt(r.panelI, 4) + ",\"p\":" + fmt(r.panelP);
+  j += ",\"pe\":" + fmt(app.pExp) + ",\"pr\":" + fmt(app.diag.pr) + ",\"lo\":" + fmt(app.diag.lossPct, 1);
+  j += ",\"gc\":" + fmt(r.gClean, 0) + ",\"gt\":" + fmt(r.gTwin, 0) + ",\"gs\":" + fmt(app.gSky, 0);
+  j += ",\"gcs\":" + fmt(app.gClearSky, 0) + ",\"el\":" + fmt(app.sunElev, 1);
+  j += ",\"sr\":" + fmt(r.soilingRatio) + ",\"di\":" + fmt(r.dustIndex, 1);
+  j += ",\"tp\":" + fmt(r.tPanel, 1) + ",\"ta\":" + fmt(r.tAir, 1);
+  j += ",\"vd\":\""; j += nxVerdictName(app.diag.verdict);
+  j += "\",\"cf\":" + String(app.diag.confidence);
+  j += ",\"ac\":\""; j += nxActionName(app.action);
+  j += "\",\"rb\":\""; j += nxRobotName(rs.state);
+  j += "\",\"ly\":" + String(app.diag.layersOk) + "}";
+  cloudQueue(j);
+
+  if (app.diag.verdict != lastEventVerdict) {
+    queueEvent("verdict", String("{\"from\":\"") + nxVerdictName(lastEventVerdict) + "\",\"to\":\"" +
+                          nxVerdictName(app.diag.verdict) + "\",\"confidence\":" + app.diag.confidence +
+                          ",\"pr\":" + fmt(app.diag.pr) + ",\"reason\":\"" + app.diag.reason + "\"}");
+    lastEventVerdict = app.diag.verdict;
+  }
+}
+
+static void handleRobotTransitions() {
+  RobotStatus rs = robotStatus();
+  // Mid-run dust check: mist only if dust is still there after the dry pass.
+  if (rs.state == NX_R_CHECKING && lastRobotState != NX_R_CHECKING) {
+    float raw = sensors.readDustRaw();
+    float idx = (!isnan(raw) && settings.dustBaseline > 0.005f) ? (raw / settings.dustBaseline - 1.0f) * 100.0f : NAN;
+    bool mist = !isnan(idx) && idx > MIST_DUST_INDEX;
+    Serial.printf("[app] after dry pass dust index %.1f%% → %s\n", idx, mist ? "mist pass" : "done");
+    robotContinueAfterCheck(mist);
+  }
+  if (rs.state == NX_R_FAULT && lastRobotState != NX_R_FAULT)
+    queueEvent("robot_fault", String("{\"reason\":\"") + rs.fault + "\"}");
+  lastRobotState = rs.state;
+
+  if (robotTakeRunFinished()) {
+    uint32_t t = nowEpoch();
+    settings.lastCleanEpoch = t;
+    // Re-baseline the reference layers: the panel, twin cell and dust coupon are clean now.
+    float raw = sensors.readDustRaw();
+    if (!isnan(raw) && raw > 0.005f) settings.dustBaseline = raw;
+    app.pendingRatioBaseline = true;      // needs sunlight; done on the next bright reading
+    settingsSave();
+    app.cleanPlanned = false;
+    app.verifying = true; app.verifyCount = 0; app.verifySum = 0;
+    diagnosis.reset();
+    queueEvent("clean_done", String("{\"trigger\":\"") + app.cleanTrigger + "\",\"misted\":" +
+                             (rs.misted ? "true" : "false") + ",\"duration_s\":" + (rs.lastRunMs / 1000) + "}");
+  }
+  if (app.pendingRatioBaseline && app.last.refOk && app.last.gClean > 300 && !robotBusy()) {
+    settings.ratioBaseline = app.last.gTwin / app.last.gClean;
+    settingsSave();
+    app.pendingRatioBaseline = false;
+    Serial.printf("[app] twin/clean baseline set to %.4f\n", settings.ratioBaseline);
+  }
+}
+
+static void sendLinkStatus() {
+  const Reading &r = app.last;
+  RobotStatus rs = robotStatus();
+  NxStatusPacket p = {};
+  p.epoch = nowEpoch();
+  p.panelV = r.panelV; p.panelI = r.panelI; p.panelP = r.panelP;
+  p.expectedP = app.pExp; p.pr = app.diag.pr;
+  p.gClean = r.gClean; p.gTwin = r.gTwin;
+  p.soilingRatio = r.soilingRatio; p.dustIndex = r.dustIndex;
+  p.tPanel = r.tPanel; p.tAir = r.tAir;
+  p.lossPct = app.diag.lossPct;
+  p.verdict = app.diag.verdict; p.confidence = app.diag.confidence;
+  p.action = app.action;
+  p.robotState = rs.state; p.robotProgress = rs.progress;
+  p.flags = (cloudWifiUp() ? NX_F_WIFI : 0) | (cloudLastUploadOk() ? NX_F_CLOUD_OK : 0) |
+            (cloudTimeOk() ? NX_F_TIME_OK : 0) | (skyOk() ? NX_F_SKY_OK : 0) |
+            (tracerBusy() ? NX_F_SWEEPING : 0);
+  p.layersOk = app.diag.layersOk;
+  p.lastSweepEpoch = app.haveSweep ? app.sweep.epoch : 0;
+  p.lastPmax = app.haveSweep ? app.sweep.summary.pmax : NAN;
+  p.nextCleanEpoch = app.nextCleanEpoch;
+  linkSendStatus(p);
+}
+
+static void handleLinkCommands() {
+  uint8_t cmd, mac[6]; uint32_t seq;
+  if (!linkTakeCommand(cmd, seq, mac)) return;
+  const char *why = "ok";
+  bool ok = true;
+  switch (cmd) {
+    case NX_CMD_PING: break;
+    case NX_CMD_CLEAN_NOW: ok = appRequestClean("manual_box", &why); break;
+    case NX_CMD_ABORT: robotAbort(); why = "stopping, returning to dock"; break;
+    case NX_CMD_SWEEP_NOW:
+      ok = !robotBusy();
+      why = ok ? "sweep queued" : "robot is moving";
+      if (ok) app.lastSweepMs = millis() - SWEEP_INTERVAL_MS;   // run on the next loop
+      break;
+    default: ok = false; why = "unknown command";
+  }
+  if (cmd != NX_CMD_PING) {
+    Serial.printf("[link] command %u from box: %s\n", cmd, why);
+    linkSendAck(mac, seq, ok, why);
+  }
+}
+
+void appLoop() {
+  uint32_t now = millis();
+  handleLinkCommands();
+  handleRobotTransitions();
+
+  if (lastRead == 0 || now - lastRead >= READ_INTERVAL_MS) {
+    lastRead = now;
+    sense();
+    decide();
+    record();
+  }
+  if (now - lastLink >= LINK_INTERVAL_MS) { lastLink = now; sendLinkStatus(); }
+
+  // I–V sweep every 15 minutes in daylight, never while cleaning.
+  if (!robotBusy() && app.last.gClean >= SWEEP_MIN_G &&
+      (app.lastSweepMs == 0 || now - app.lastSweepMs >= SWEEP_INTERVAL_MS)) {
+    appRunSweep(false);
+  }
+  cloudTick();
+}
+
+void appPrintStatus(Stream &s) {
+  const Reading &r = app.last;
+  RobotStatus rs = robotStatus();
+  s.printf("time     %lu  sun %.1f deg  clear-sky %.0f W/m2  sky %s W/m2\n",
+           (unsigned long)r.epoch, app.sunElev, app.gClearSky, isnan(app.gSky) ? "--" : String(app.gSky, 0).c_str());
+  s.printf("panel    %.2f V  %.3f A  %.2f W   expected %.2f W   PR %.3f\n", r.panelV, r.panelI, r.panelP, app.pExp, app.diag.pr);
+  s.printf("cells    clean %.3f V = %.0f W/m2   twin %.3f V = %.0f W/m2   soiling ratio %.3f\n",
+           r.vClean, r.gClean, r.vTwin, r.gTwin, r.soilingRatio);
+  s.printf("dust     raw %.4f V  index %.1f%%\n", r.dustRaw, r.dustIndex);
+  s.printf("temps    panel %.1f C  air %.1f C\n", r.tPanel, r.tAir);
+  s.printf("verdict  %s (%u%%) loss %.1f%%  action %s\n", nxVerdictName(app.diag.verdict), app.diag.confidence,
+           app.diag.lossPct, nxActionName(app.action));
+  s.printf("         %s\n", app.diag.reason);
+  s.printf("robot    %s %u%%  park=%d far=%d %s\n", nxRobotName(rs.state), rs.progress, rs.atPark, rs.atFar, rs.fault);
+  s.printf("cloud    wifi=%d time=%d upload_ok=%d sky=%d queued_on_disk=%lu B\n", cloudWifiUp(), cloudTimeOk(),
+           cloudLastUploadOk(), skyOk(), (unsigned long)cloudQueuedOnDisk());
+  if (app.haveSweep)
+    s.printf("last I-V Pmax %.2f W  FF %.2f  Rs %.2f  humps %d  (%lu s ago)\n", app.sweep.summary.pmax,
+             app.sweep.summary.fillFactor, app.sweep.summary.rsOhm, app.sweep.summary.humps,
+             (unsigned long)((millis() - app.lastSweepMs) / 1000));
+}

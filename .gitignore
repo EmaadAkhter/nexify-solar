@@ -1,0 +1,12 @@
+# PlatformIO
+.pio/
+.vscode/
+firmware/dock/include/secrets.h
+# Node / Next.js
+node_modules/
+.next/
+out/
+.env
+.env.local
+*.log
+.DS_Store

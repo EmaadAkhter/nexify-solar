@@ -1,0 +1,129 @@
+// console.cpp — serial commands for bring-up and calibration (115200 baud).
+// Type "help" in the PlatformIO serial monitor. The commands follow the
+// build-and-test order on the wiring sheet (§9).
+#include <Arduino.h>
+#include "console.h"
+#include "app.h"
+#include "settings.h"
+#include "outputs.h"
+#include "robot.h"
+#include "cloud.h"
+#include "config.h"
+
+static String line;
+
+static void help() {
+  Serial.println(F(
+    "--- Nexify dock console ---\n"
+    "status                 everything at a glance\n"
+    "scan                   I2C scan (expect 0x40, 0x48)\n"
+    "read                   take one reading now\n"
+    "sweep                  run an I-V sweep now (keep fingers off C1)\n"
+    "clean | abort | clear  start a cleaning run / stop and go home / clear a robot fault\n"
+    "relay on|off           K1 to capacitor / to load (listen for the click)\n"
+    "out <ms> | back <ms>   jog the carriage (max 10 s, stops at switches)\n"
+    "roller <ms>            run the brush motor\n"
+    "pump <ms>              run the pump (point the nozzle away from the electronics)\n"
+    "stop                   all motors and pump off\n"
+    "cal current <A>        multimeter reads <A> amps now: correct the shunt\n"
+    "cal cells <W/m2>       both cells clean, true sunlight now is <W/m2>\n"
+    "cal match              both cells clean: make twin read the same as clean\n"
+    "cal baseline           panel and coupon just cleaned by hand: set dust + ratio baselines\n"
+    "cal pr                 clean panel, good sun: make PR read 1.00\n"
+    "cal panel              clean panel, good sun: sweep and store Imp/Vmp and Rs baseline\n"
+    "probe swap             swap which DS18B20 is panel / air\n"
+    "relaylow 0|1           relay module polarity (1 = switches on LOW)\n"
+    "settings | factory     show calibration / reset it to config.h\n"
+    "wifi                   open the Wi-Fi setup hotspot again\n"
+    "reboot"));
+}
+
+static bool startsWith(const String &s, const char *p) { return s.startsWith(p); }
+
+static void run(String cmd) {
+  cmd.trim();
+  if (!cmd.length()) return;
+  String arg = "";
+  int sp = cmd.indexOf(' ');
+  if (sp > 0) { arg = cmd.substring(sp + 1); arg.trim(); }
+  const char *why = "";
+
+  if (cmd == "help" || cmd == "?") help();
+  else if (cmd == "status") appPrintStatus(Serial);
+  else if (cmd == "scan") sensors.i2cScan(Serial);
+  else if (cmd == "read") { app.last = sensors.read(); appPrintStatus(Serial); }
+  else if (cmd == "sweep") appRunSweep(true);
+  else if (cmd == "clean") { appRequestClean("manual_console", &why); Serial.println(why); }
+  else if (cmd == "abort") { robotAbort(); Serial.println("aborting"); }
+  else if (cmd == "clear") { robotClearFault(); Serial.println("fault cleared"); }
+  else if (cmd == "relay on") { relayToCapacitor(true); Serial.println("K1 → capacitor side (NO)"); }
+  else if (cmd == "relay off") { relayToCapacitor(false); Serial.println("K1 → load (NC)"); }
+  else if (startsWith(cmd, "out ")) Serial.println(robotManual(+DRIVE_DUTY, 0, false, arg.toInt()) ? "jog out" : "busy");
+  else if (startsWith(cmd, "back ")) Serial.println(robotManual(-DRIVE_DUTY, 0, false, arg.toInt()) ? "jog back" : "busy");
+  else if (startsWith(cmd, "roller ")) Serial.println(robotManual(0, ROLLER_DUTY, false, arg.toInt()) ? "roller on" : "busy");
+  else if (startsWith(cmd, "pump ")) Serial.println(robotManual(0, 0, true, arg.toInt()) ? "pump on" : "busy");
+  else if (cmd == "stop") { robotManual(0, 0, false, 1); outputsAllOff(); Serial.println("stopped"); }
+  else if (startsWith(cmd, "cal current ")) {
+    float meter = String(cmd.substring(12)).toFloat();
+    float i; float v;
+    if (sensors.readPanelFast(v, i) && i > 0.05f && meter > 0.05f) {
+      settings.currentCal *= meter / i; settingsSave();
+      Serial.printf("current_cal = %.4f\n", settings.currentCal);
+    } else Serial.println("need at least 50 mA flowing");
+  }
+  else if (startsWith(cmd, "cal cells ")) {
+    float g = String(cmd.substring(10)).toFloat();
+    Reading r = sensors.read();
+    if (g > 100 && r.vClean > 0.02f && r.vTwin > 0.02f) {
+      settings.cleanWm2PerV = g / r.vClean; settings.twinWm2PerV = g / r.vTwin; settingsSave();
+      Serial.printf("clean %.1f, twin %.1f W/m2 per V\n", settings.cleanWm2PerV, settings.twinWm2PerV);
+    } else Serial.println("need sunlight on both cells and a value above 100");
+  }
+  else if (cmd == "cal match") {
+    Reading r = sensors.read();
+    if (r.vTwin > 0.02f) { settings.twinWm2PerV = r.gClean / r.vTwin; settingsSave(); Serial.println("twin matched to clean"); }
+    else Serial.println("no light on the twin cell");
+  }
+  else if (cmd == "cal baseline") {
+    Reading r = sensors.read();
+    if (!isnan(r.dustRaw) && r.dustRaw > 0.005f) settings.dustBaseline = r.dustRaw;
+    if (r.gClean > 150) settings.ratioBaseline = r.gTwin / r.gClean;
+    settingsSave();
+    Serial.printf("dust baseline %.4f V, ratio baseline %.4f\n", settings.dustBaseline, settings.ratioBaseline);
+  }
+  else if (cmd == "cal pr") {
+    Reading r = sensors.read();
+    float tCell = cellTempFromBack(isnan(r.tPanel) ? 30 : r.tPanel, r.gClean);
+    settings.prCal = 1.0f; appApplySettings();
+    float pe = pvModel.expectedLoadPower(r.gClean, tCell, LOAD_OHMS);
+    if (r.gClean > 300 && pe > 0.5f && r.panelP > 0.5f) {
+      settings.prCal = r.panelP / pe; settingsSave(); appApplySettings();
+      Serial.printf("pr_cal = %.4f\n", settings.prCal);
+    } else Serial.println("need > 300 W/m2 and the panel on its load");
+  }
+  else if (cmd == "cal panel") {
+    if (appRunSweep(true)) {
+      const IvSummary &s = app.sweep.summary;
+      settings.impStc = PANEL_ISC_STC * s.imp / s.isc;
+      settings.vmpStc = PANEL_VOC_STC * s.vmp / s.voc;
+      settings.rsBaseline = s.rsOhm;
+      settingsSave(); appApplySettings();
+      Serial.printf("Imp_stc %.3f A, Vmp_stc %.2f V, Rs baseline %.3f ohm\n", settings.impStc, settings.vmpStc, settings.rsBaseline);
+    }
+  }
+  else if (cmd == "probe swap") { settings.panelProbe = settings.panelProbe ? 0 : 1; settingsSave(); Serial.printf("panel probe = %u\n", settings.panelProbe); }
+  else if (startsWith(cmd, "relaylow ")) { settings.relayActiveLow = arg.toInt() != 0; settingsSave(); relayToCapacitor(false); Serial.println("saved"); }
+  else if (cmd == "settings") settingsPrint(Serial);
+  else if (cmd == "factory") { settingsReset(); appApplySettings(); Serial.println("calibration reset"); }
+  else if (cmd == "wifi") cloudStartPortal();
+  else if (cmd == "reboot") { outputsAllOff(); delay(100); ESP.restart(); }
+  else Serial.printf("unknown: %s (type help)\n", cmd.c_str());
+}
+
+void consolePoll() {
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n' || c == '\r') { if (line.length()) { Serial.printf("> %s\n", line.c_str()); run(line); } line = ""; }
+    else if (line.length() < 80) line += c;
+  }
+}

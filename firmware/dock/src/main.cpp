@@ -1,0 +1,40 @@
+// Team Nexify — dock firmware (ESP32 #1, ESP32-WROOM-32)
+// Solar panel health monitor + cleaning robot controller.
+//
+// Order matters in setup(): outputs go safe before anything else, so a reset
+// can never leave the pump, motors or tracer MOSFETs switched on.
+#include <Arduino.h>
+#include "compat.h"
+#include "outputs.h"
+#include "settings.h"
+#include "sensors.h"
+#include "robot.h"
+#include "cloud.h"
+#include "link.h"
+#include "app.h"
+#include "console.h"
+
+void setup() {
+  outputsSafeBoot();
+  Serial.begin(115200);
+  delay(200);
+  Serial.println("\n=== Nexify dock firmware 0.1.0 ===");
+
+  settingsLoad();
+  outputsAllOff();                 // re-apply the relay level from saved settings
+
+  if (!sensors.begin()) Serial.println("[setup] sensor chips missing: type 'scan' to check the I2C bus");
+  robotBegin();
+  cloudBegin();                    // may hold up to 3 min in the Wi-Fi setup hotspot on first boot
+  linkBegin();
+  appBegin();
+  watchdogBegin(30);               // reset if loop() stalls for 30 s; outputs go safe on boot
+  Serial.println("Ready. Type 'help' for commands.");
+}
+
+void loop() {
+  consolePoll();
+  appLoop();
+  watchdogFeed();
+  delay(5);
+}
