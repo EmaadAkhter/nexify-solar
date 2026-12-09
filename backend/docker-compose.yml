@@ -1,0 +1,39 @@
+# Phase 1 backend in one file: ScyllaDB (single node), NATS JetStream, Nexify API.
+#   docker compose up -d        then   curl localhost:8080/v1/health
+services:
+  scylla:
+    image: scylladb/scylla:2025.1
+    command: --smp 1 --memory 1G --overprovisioned 1 --developer-mode 1
+    ports: ["9042:9042"]
+    volumes: [scylla:/var/lib/scylla]
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces' || exit 1"]
+      interval: 10s
+      retries: 30
+
+  nats:
+    image: nats:2.11
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    ports: ["4222:4222", "8222:8222"]
+    volumes: [nats:/data]
+
+  api:
+    build: .
+    environment:
+      SCYLLA_NODES: scylla:9042
+      NATS_URL: nats://nats:4222
+      BIND: 0.0.0.0:8080
+      RUST_LOG: info,nexify=debug
+      # Token the Next.js console uses to read this org's data (set your own)
+      CONSOLE_TOKEN: change-me-console-token
+      CONSOLE_ORG: nexify-demo
+      # Secret used to register devices at flashing time (scripts/provision.sh)
+      PROVISION_TOKEN: change-me-provision-token
+    ports: ["8080:8080"]
+    depends_on:
+      scylla: { condition: service_healthy }
+      nats: { condition: service_started }
+
+volumes:
+  scylla:
+  nats:
