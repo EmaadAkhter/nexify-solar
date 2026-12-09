@@ -93,15 +93,15 @@ export function Hero() {
 
       <div className={`wrap ${h.inner}`}>
         <div className={h.copy}>
-          <p className={h.eyebrow}>For rooftop solar installers and O&amp;M teams in India</p>
-          <h1 id="hero-title" className={h.title}>Know why a roof lost power. Clean it when it&rsquo;s dust.</h1>
+          <h1 id="hero-title" className={h.title}>Find out why a solar roof is making less, and clean it only when it&rsquo;s dust.</h1>
           <p className={h.lead}>
-            A dock on each rooftop names the cause of lost output (dust, shade, wiring or cloud) and sends a rail robot to clean
-            only when dust is the cause.
+            For installers and O&amp;M teams in India. One dock per roof checks the panels against its own clean reference
+            cell. When output drops, it tells you whether it&rsquo;s dust, shade, wiring or just cloud. If it&rsquo;s dust, a
+            brush on rails cleans the panels that evening.
           </p>
           <div className={h.ctas}>
-            <Link href="/pilot" className="btn btn-primary">Request a pilot</Link>
-            <Link href="/console" className="btn btn-quiet on-night">Open the demo console</Link>
+            <Link href="/pilot" className="btn btn-primary">Plan a 10-roof pilot</Link>
+            <Link href="/console" className="btn btn-quiet on-night">See the demo fleet</Link>
           </div>
           <p className={h.fact}>
             <span className={h.factNum}>0.37%</span>

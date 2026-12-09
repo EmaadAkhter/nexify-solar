@@ -49,6 +49,7 @@ machine) + Vercel for the website. Step by step: [../DEPLOY.md](../DEPLOY.md).
 | `CONSOLE_URL` | the web console, for the claim-code QR link |
 | `TZ_OFFSET_MIN` | site-local offset for "today" (India: 330) |
 | `ROLE` | `all` (default), `api` or `workers`, to scale them apart |
+| `DEMO_EMAIL`, `DEMO_PASSWORD` | a shared demo login that owns `CONSOLE_ORG` (the demo fleet); its password is reset on every start and can't be changed in the console |
 | `SIMULATOR` | `on`: ten simulated docks stream the demo sites into `CONSOLE_ORG` (see below). `off` (default) also hides them |
 | `SAMPLE_S` | seconds between simulated dock readings, default 10 (30 on Fly) |
 | `ROLLUP_FLUSH_MS` | how often rollups are written, default 3000 (15000 on Fly) |

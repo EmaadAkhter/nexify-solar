@@ -259,6 +259,16 @@ pub async fn patch_me(
             .await?;
     }
     if let Some(pw) = e.password {
+        if app
+            .demo_email
+            .as_deref()
+            .is_some_and(|d| *d == s.user.email)
+        {
+            return Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                "The demo account is shared, so its password can't be changed.",
+            ));
+        }
         password_ok(&pw)?;
         if !verify(
             s.user.pw_hash.clone(),

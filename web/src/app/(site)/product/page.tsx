@@ -26,9 +26,8 @@ export default function Product() {
     <>
       <header className={s.plate}>
         <div className={`wrap ${s.plateIn}`}>
-          <p className={s.kicker}>Product</p>
           <h1>A retrofit that bolts onto the panels you already have.</h1>
-          <p className={s.lead}>Three parts, designed so the sensor head costs about ₹6,000 in prototype parts, all sourced in India.</p>
+          <p className={s.lead}>Three parts that clamp onto an existing array. The sensor head costs about ₹6,000 in prototype parts, all bought in India.</p>
         </div>
       </header>
 

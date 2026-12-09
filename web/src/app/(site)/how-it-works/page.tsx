@@ -24,7 +24,6 @@ export default function HowItWorks() {
     <>
       <header className={s.plate}>
         <div className={`wrap ${s.plateIn}`}>
-        <p className={s.kicker}>How it works</p>
         <h1>No single sensor is trusted on its own.</h1>
         <p className={s.lead}>
           Four reference layers react to dust and sunlight in different ways. Where they agree and where they disagree is

@@ -28,7 +28,7 @@
 .beatK { font-size: 13px; font-weight: 700; color: var(--on-night-2); letter-spacing: 0.06em; }
 .beat h3 { font-size: clamp(1.6rem, 2.6vw, 2.2rem); font-stretch: 118%; margin-top: 10px; line-height: 1.1; }
 .beat p { margin-top: 14px; font-size: 17px; color: var(--on-night-2); max-width: 36ch; line-height: 1.55; }
-.meter { height: 3px; background: #24376b; width: 100%; max-width: 280px; }
+.meter { height: 3px; background: #3a3630; width: 100%; max-width: 280px; }
 .meter span { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: #f5b83a; }
 @media (max-width: 860px) {
   .pin { grid-template-columns: 1fr; grid-template-rows: 58% 42%; }

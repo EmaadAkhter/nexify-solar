@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { accountsEnabled, gateEnabled, safeNext, signedIn } from "@/lib/access";
 import { LoginForm } from "@/components/console/AccountForms";
+import { AuthFrame } from "@/components/console/AuthFrame";
 import s from "@/components/console/console.module.css";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (!accounts && !gateEnabled()) redirect(next);
   if (accounts && (await signedIn())) redirect(next);
   return (
-    <div className={s.formPage}>
+    <AuthFrame>
       <h1>Sign in to the Nexify console</h1>
       <p className={s.formLede}>
         {accounts ? "See your organisation's sites and docks, add a dock, and invite your team. Demo sites stay open without an account."
@@ -26,6 +27,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {" "}Forgot your password? There is no email reset yet: ask an admin of your organisation for a new invitation.
         </p>
       )}
-    </div>
+    </AuthFrame>
   );
 }

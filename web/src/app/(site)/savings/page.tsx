@@ -14,7 +14,6 @@ export default function SavingsPage() {
     <>
       <header className={s.plate}>
         <div className={`wrap ${s.plateIn}`}>
-          <p className={s.kicker}>Calculator</p>
           <h1>What dust is costing a roof.</h1>
           <p className={s.lead}>Cleaning on a calendar either wastes water or leaves dust on for weeks. Nexify cleans when the loss pays for the clean.</p>
         </div>

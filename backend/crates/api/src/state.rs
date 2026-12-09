@@ -16,6 +16,8 @@ pub struct AppState {
     pub master: Arc<Vec<u8>>,
     pub provision_token: Option<Arc<String>>,
     pub console_url: Arc<String>,
+    /// The shared demo login (DEMO_EMAIL), whose password can't be changed.
+    pub demo_email: Option<Arc<String>>,
     devices: Arc<RwLock<HashMap<String, (store::DeviceRow, Instant)>>>,
     tokens: Arc<RwLock<HashMap<String, (String, Instant)>>>,
     sessions: Arc<RwLock<HashMap<String, CachedSession>>>,
@@ -77,12 +79,14 @@ impl AppState {
         master: Vec<u8>,
         provision_token: Option<String>,
         console_url: String,
+        demo_email: Option<String>,
     ) -> Self {
         Self {
             ctx,
             master: Arc::new(master),
             provision_token: provision_token.filter(|t| !t.is_empty()).map(Arc::new),
             console_url: Arc::new(console_url),
+            demo_email: demo_email.map(Arc::new),
             devices: Default::default(),
             tokens: Default::default(),
             sessions: Default::default(),

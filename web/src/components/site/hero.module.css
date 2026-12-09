@@ -7,9 +7,7 @@
 .scene {
   position: relative; order: 2;
   aspect-ratio: 4 / 3; width: 100%;
-  background:
-    radial-gradient(120% 70% at 80% 20%, rgb(255 178 90 / 0.20), transparent 60%),
-    var(--night);
+  background: var(--night);
   overflow: hidden;
 }
 .poster, .poster img, .canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -23,7 +21,7 @@
 .inner { position: relative; order: 1; display: contents; }
 .copy { order: 1; padding: var(--s-7) var(--gutter) var(--s-6); max-width: 40rem; }
 .eyebrow { font-size: var(--t-sm); font-weight: 600; color: var(--sun-night); letter-spacing: 0.01em; }
-.title { margin-top: var(--s-4); font-size: var(--t-h1); font-stretch: 122%; }
+.title { font-size: clamp(2.25rem, 4.6vw, 4.25rem); max-width: 15ch; }
 .lead { margin-top: var(--s-5); font-size: var(--t-lg); color: var(--on-night-2); max-width: 34em; }
 .ctas { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-6); }
 .fact {
@@ -31,7 +29,7 @@
   display: grid; grid-template-columns: auto 1fr; gap: var(--s-4); align-items: baseline;
   font-size: var(--t-sm); color: var(--on-night-2); max-width: 32rem;
 }
-.factNum { font-size: 2rem; font-weight: 700; font-stretch: 125%; color: var(--sun-night); line-height: 1; }
+.factNum { font-size: 2rem; font-weight: 700; color: var(--sun-night); line-height: 1; }
 .fact small { display: block; margin-top: var(--s-1); font-size: var(--t-xs); color: var(--on-night-2); }
 
 .readout {
@@ -39,15 +37,15 @@
   background: var(--night-2); border: 1px solid var(--night-line); border-left: 3px solid var(--sun-night);
   border-radius: var(--radius); font-size: var(--t-sm);
 }
-.readHead { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--on-night-2); }
+.readHead { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-sm); font-weight: 600; color: var(--on-night-2); }
 .readHead em { margin-left: auto; font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--sun-night); }
-.led { width: 8px; height: 8px; border-radius: 50%; background: #5cf0a8; box-shadow: 0 0 0 3px rgb(92 240 168 / 0.18); }
+.led { width: 8px; height: 8px; border-radius: 50%; background: #3cc48f; }
 .readout dl { margin: var(--s-3) 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
 .readout dt { color: var(--on-night-2); font-size: var(--t-xs); }
 .readout dd { margin: 0; font-weight: 600; }
 .readout dd b { color: var(--sun-night); }
-.verdict { margin-top: var(--s-3); font-size: 1.35rem; font-weight: 700; font-stretch: 118%; line-height: 1.15; }
-.readout[data-stage="4"] .verdict, .readout[data-stage="0"] .verdict { color: #5cf0a8; }
+.verdict { margin-top: var(--s-3); font-size: 1.35rem; font-weight: 700; line-height: 1.15; }
+.readout[data-stage="4"] .verdict, .readout[data-stage="0"] .verdict { color: #3cc48f; }
 .readout[data-stage="2"] .verdict, .readout[data-stage="3"] .verdict { color: var(--sun-night); }
 .note { margin-top: var(--s-1); color: var(--on-night-2); }
 
@@ -58,13 +56,13 @@
   .scrim {
     display: block; position: absolute; inset: 0; pointer-events: none;
     /* Solid night under the copy, fading out over the scene so text never sits on a busy image. */
-    background: linear-gradient(90deg, var(--night) 0%, rgb(11 21 49 / 0.92) 34%, rgb(11 21 49 / 0.35) 56%, transparent 70%);
+    background: linear-gradient(90deg, var(--night) 0%, rgb(32 30 27 / 0.96) 44%, rgb(32 30 27 / 0.5) 60%, transparent 74%);
   }
   .inner {
-    display: grid; grid-template-columns: minmax(0, 40rem) 1fr; align-items: end;
+    display: grid; grid-template-columns: minmax(0, 36rem) 1fr; align-items: end;
     min-height: clamp(640px, 92svh, 920px); padding-top: var(--s-9); padding-bottom: var(--s-8);
   }
   .copy { padding: 0; align-self: center; }
   .readout { justify-self: end; margin: 0; width: 20rem;
-    background: rgb(17 32 74 / 0.94); }
+    background: rgb(43 40 36 / 0.96); }
 }

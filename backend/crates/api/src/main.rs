@@ -5,7 +5,8 @@
 //! Environment: DATABASE_URL (CockroachDB / Postgres), NATS_URL, BIND, DEVICE_MASTER_KEY,
 //! PROVISION_TOKEN, CONSOLE_TOKEN + CONSOLE_ORG (bootstrap token),
 //! CONSOLE_URL (for claim QR links), TZ_OFFSET_MIN, MIGRATIONS_DIR,
-//! SIMULATOR=on (simulated docks for the demo sites, in CONSOLE_ORG), SAMPLE_S (simulator
+//! SIMULATOR=on (simulated docks for the demo sites, in CONSOLE_ORG),
+//! DEMO_EMAIL + DEMO_PASSWORD (a shared login that owns CONSOLE_ORG, the demo fleet), SAMPLE_S (simulator
 //! sample period), ROLLUP_FLUSH_MS (how often rollups are written).
 
 mod error;
@@ -71,11 +72,42 @@ async fn main() -> Result<()> {
         store.ensure_org(&org, &org).await?;
         store.put_token(&tok, &org, "bootstrap").await?;
     }
+    // The demo account: one shared login that owns the demo fleet (CONSOLE_ORG).
+    // Its password is reset to DEMO_PASSWORD on every start and can't be changed
+    // in the console, so nobody can lock the others out.
+    let demo_email = std::env::var("DEMO_EMAIL")
+        .ok()
+        .and_then(|e| domain::account::normalise_email(&e));
+    if let (Some(email), Ok(pw), Ok(org)) = (
+        demo_email.clone(),
+        std::env::var("DEMO_PASSWORD"),
+        std::env::var("CONSOLE_ORG"),
+    ) && !pw.is_empty()
+    {
+        store.ensure_org(&org, "Nexify demo fleet").await?;
+        if store.org_name(&org).await?.as_deref() == Some(org.as_str()) {
+            store.rename_org(&org, "Nexify demo fleet").await?;
+        }
+        let hash = tokio::task::spawn_blocking(move || domain::account::hash_password(&pw)).await?;
+        let id = match store.user_by_email(&email).await? {
+            Some(u) => {
+                store.set_password(u.user_id, &hash).await?;
+                u.user_id
+            }
+            None => store
+                .create_user(&email, "Demo account", &hash)
+                .await?
+                .context("demo account email taken during start")?,
+        };
+        store.put_member(&org, id, "owner").await?;
+        tracing::info!(%email, %org, "demo account ready");
+    }
     let app = state::AppState::new(
         ctx,
         master.into_bytes(),
         std::env::var("PROVISION_TOKEN").ok(),
         env("CONSOLE_URL", "http://localhost:3000"),
+        demo_email,
     );
     let bind = env("BIND", "0.0.0.0:8080");
     let listener = tokio::net::TcpListener::bind(&bind).await?;

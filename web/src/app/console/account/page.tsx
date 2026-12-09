@@ -11,8 +11,9 @@ export default async function AccountPage() {
   if (!v) redirect("/console/login?next=/console/account");
   return (
     <div className={s.formPage}>
-      <h1>Your account</h1>
-      <AccountForm name={v.user.name} email={v.user.email} />
+      <h1>{v.user.name}</h1>
+      <p className={s.formLede}>{v.user.email}</p>
+      <div className={s.pageCard}><AccountForm name={v.user.name} email={v.user.email} /></div>
     </div>
   );
 }

@@ -26,6 +26,11 @@ services:
         value: nexify-demo
       - key: SIMULATOR
         value: "on"
+      # Shared login that owns the demo fleet (CONSOLE_ORG). Reset on every start.
+      - key: DEMO_EMAIL
+        value: admin@gmail.com
+      - key: DEMO_PASSWORD
+        value: "123456789"
       - key: SAMPLE_S
         value: "30"
       - key: ROLLUP_FLUSH_MS
