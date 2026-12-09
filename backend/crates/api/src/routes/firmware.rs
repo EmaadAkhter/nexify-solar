@@ -101,7 +101,23 @@ pub async fn list(State(app): State<AppState>, h: HeaderMap) -> ApiResult<Json<V
     let p = app.auth_org(&h, Role::Viewer).await?;
     let releases = app.store().releases().await?;
     let rollouts = app.store().org_rollouts(&p.org).await?;
+    let mut devices = Vec::new();
+    for d in app.store().org_devices(&p.org).await? {
+        let seen = app
+            .store()
+            .state(&d.device_id)
+            .await
+            .ok()
+            .flatten()
+            .and_then(|s| s.last_seen)
+            .map(|t| t.timestamp());
+        devices.push(json!({
+            "id": d.device_id, "kind": d.kind, "name": d.name, "siteId": d.site_id,
+            "fw": d.fw, "simulated": d.device_id.starts_with("sim-"), "lastSeen": seen,
+        }));
+    }
     Ok(Json(json!({
+        "devices": devices,
         "releases": releases.iter().map(release_view).collect::<Vec<_>>(),
         "rollouts": rollouts.iter().map(rollout_view).collect::<Vec<_>>(),
     })))

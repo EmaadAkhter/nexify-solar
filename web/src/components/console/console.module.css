@@ -38,10 +38,10 @@
 .main:focus { outline: none; }
 
 @media (max-width: 1023px) {
-  .shell { grid-template-columns: 1fr; background: var(--paper); }
+  .shell { grid-template-columns: minmax(0, 1fr); background: var(--paper); }
   .side {
     position: sticky; z-index: 5; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 14px;
-    padding: 8px 16px; border-right: 0; border-bottom: 1px solid var(--line);
+    padding: 8px 16px; border-right: 0; border-bottom: 1px solid var(--line); min-width: 0;
   }
   .sideTop { display: flex; align-items: center; gap: 12px; }
   .orgBox { padding: 4px 10px; }
@@ -434,3 +434,13 @@ a.row:focus-visible { outline-offset: -3px; }
 .search input, .sortSel select { background: var(--card); border-color: var(--card-line); min-height: 44px; border-radius: 0; }
 .ghostBtn, .primaryBtn, .dangerBtn { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .primaryBtn:hover:not(:disabled) { background: var(--sun-hover, #ffbe1f); }
+
+/* Firmware page */
+.fwGrid { display: grid; gap: 28px; margin-top: 28px; }
+.fwHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fwStatus { font-size: 14px; padding-left: 10px; border-left: 2px solid var(--line); margin-top: 4px; }
+.fwStatus[data-status="pending"], .fwStatus[data-status="downloading"], .fwStatus[data-status="installed"] { border-color: var(--sun); }
+.fwStatus[data-status="done"] { border-color: var(--v-healthy); }
+.fwStatus[data-status="failed"], .fwStatus[data-status="rolled_back"] { border-color: var(--c-wiring); }
+.fwSelect { min-width: 110px; }
+.fwSha { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--ink-3); }

@@ -44,6 +44,16 @@ impl Store {
         .await?)
     }
 
+    /// Every device of an org (for the firmware page).
+    pub async fn org_devices(&self, org_id: &str) -> Result<Vec<DeviceRow>> {
+        Ok(sqlx::query_as(&format!(
+            "SELECT {DEVICE_COLS} FROM devices WHERE org_id = $1 ORDER BY device_id"
+        ))
+        .bind(org_id)
+        .fetch_all(&self.db)
+        .await?)
+    }
+
     pub async fn set_fw(&self, device_id: &str, fw: &str) -> Result<()> {
         sqlx::query("UPDATE devices SET fw = $1 WHERE device_id = $2")
             .bind(fw)
