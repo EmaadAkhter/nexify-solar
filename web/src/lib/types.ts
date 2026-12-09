@@ -74,6 +74,8 @@ export interface CaseFile {
 }
 
 export interface SiteSummary {
+  /** In the signed-in person's org (editable by role), not a public demo site. */
+  own?: boolean;
   id: string;
   name: string;
   city: string;

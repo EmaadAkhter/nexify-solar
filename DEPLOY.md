@@ -89,6 +89,18 @@ python3 backend/scripts/provision.py --api https://YOUR-APP.fly.dev --token PROV
 On the dock's serial console: `pair url https://YOUR-APP.fly.dev` (or set `CLOUD_API_URL` in
 `firmware/dock/include/secrets.h` before flashing).
 
+## Accounts
+
+People sign up at `/console/signup`. Each account gets its own organisation (or joins one
+through an invitation link from the Team page), and every request is checked against the
+person's role there: viewer, operator (Clean now, cases), admin (add/remove docks, edit
+sites, invite) or owner (manage admins, rename). A dock's claim code adds it to the org the
+person is working in. Sessions last 30 days, invitations 7 days, both stored as hashes.
+
+The first time after this change: sign up, open **Team**, and enter the old
+`CONSOLE_PASSWORD` under **Nexify team** to become an owner of `CONSOLE_ORG` (the org with
+the demo sites and any docks claimed before accounts). No new secrets or env vars are needed.
+
 ## Updating
 
 - Backend: `cd backend && fly deploy`. Migrations run on start and are safe to repeat.

@@ -12,6 +12,7 @@ use crate::state::AppState;
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::sse::{Event, KeepAlive, Sse};
+use domain::account::Role;
 use futures::{Stream, StreamExt};
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -24,7 +25,8 @@ pub async fn sse(
     State(app): State<AppState>,
     h: HeaderMap,
 ) -> ApiResult<Sse<impl Stream<Item = Result<Event, Infallible>>>> {
-    let org = app.auth_console(&h).await?;
+    let p = app.auth_org(&h, Role::Viewer).await?;
+    let org = p.org.clone();
     let sub = app
         .ctx
         .bus

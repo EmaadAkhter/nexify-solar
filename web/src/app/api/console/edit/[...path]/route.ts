@@ -1,8 +1,9 @@
-// Console edits, proxied to the Rust backend with the server-side token.
+// Console edits, proxied to the Rust backend as the signed-in person (the
+// backend checks their role in the org they are working in).
 // Only these shapes pass; anything else is refused here.
 import { NextResponse } from "next/server";
-import { ApiError, apiConfigured, apiGet, apiSend } from "@/lib/api";
-import { signedIn } from "@/lib/access";
+import { apiConfigured, apiGet, apiSend, errorBody } from "@/lib/api";
+import { caller } from "@/lib/access";
 
 const SEG = "[A-Za-z0-9_-]{1,80}";
 const ALLOWED: { method: string; re: RegExp }[] = [
@@ -16,14 +17,16 @@ const ALLOWED: { method: string; re: RegExp }[] = [
 ];
 
 async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }) {
-  if (!(await signedIn())) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   if (!apiConfigured()) return NextResponse.json({ error: "The live backend is not configured (NEXIFY_API_URL)." }, { status: 503 });
+  const who = await caller();
+  if (!who) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const path = (await ctx.params).path.join("/");
   const method = req.method as "GET" | "PATCH" | "POST" | "DELETE";
   if (!ALLOWED.some((a) => a.method === method && a.re.test(path))) return NextResponse.json({ error: "Not allowed." }, { status: 404 });
   if (method === "GET") {
-    try { return NextResponse.json(await apiGet(`/v1/${path}`)); } catch (e) {
-      return NextResponse.json({ error: e instanceof Error ? e.message : "Backend unreachable." }, { status: e instanceof ApiError ? e.status : 502 });
+    try { return NextResponse.json(await apiGet(`/v1/${path}`, who)); } catch (e) {
+      const { status, error } = errorBody(e);
+      return NextResponse.json({ error }, { status });
     }
   }
   const text = method === "DELETE" ? "" : await req.text();
@@ -33,10 +36,10 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
     try { body = JSON.parse(text); } catch { return NextResponse.json({ error: "Body must be JSON." }, { status: 400 }); }
   }
   try {
-    return NextResponse.json(await apiSend(method, `/v1/${path}`, body));
+    return NextResponse.json(await apiSend(method, `/v1/${path}`, body, who));
   } catch (e) {
-    const status = e instanceof ApiError ? e.status : 502;
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Backend unreachable." }, { status });
+    const { status, error } = errorBody(e);
+    return NextResponse.json({ error }, { status });
   }
 }
 

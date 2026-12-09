@@ -12,3 +12,4 @@ sha2.workspace = true
 hex.workspace = true
 rand.workspace = true
 thiserror.workspace = true
+argon2 = { version = "0.5", features = ["std"] }

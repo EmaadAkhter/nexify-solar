@@ -7,7 +7,7 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { demoDay, demoFleet, demoSite } from "./demo";
-import { ApiError, apiConfigured, apiGet } from "./api";
+import { ApiError, apiConfigured, apiGet, type Caller } from "./api";
 import { needsAttention } from "./verdicts";
 import type {
   Action, CaseFile, Cause, Reading, RiverBucket, RobotState, SiteDetail, SiteSummary,
@@ -216,13 +216,13 @@ function casesFromEvents(ev: DbEvent[]): CaseFile[] {
 // Rust backend: it already returns SiteSummary / SiteDetail shapes.
 type ApiDetail = Partial<SiteDetail> & { summary?: SiteSummary; empty?: boolean };
 
-async function apiSummaries(): Promise<SiteSummary[]> {
-  return apiGet<SiteSummary[]>("/v1/sites");
+async function apiSummaries(who?: Caller | null): Promise<SiteSummary[]> {
+  return apiGet<SiteSummary[]>("/v1/sites", who);
 }
 
-async function apiDetail(id: string, day?: string): Promise<SiteDetail | null> {
+async function apiDetail(id: string, day?: string, who?: Caller | null): Promise<SiteDetail | null> {
   const q = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `?day=${day}` : "";
-  const d = await apiGet<ApiDetail>(`/v1/sites/${encodeURIComponent(id)}${q}`);
+  const d = await apiGet<ApiDetail>(`/v1/sites/${encodeURIComponent(id)}${q}`, who);
   if (d.empty && d.summary) {
     // A site with no dock yet: an empty page that says so.
     return { ...d.summary, unit: "W", readings: [], river: [], riverTotalsKwh: { actual: 0, wiring: 0, shade: 0, dust: 0, unexplained: 0, cloud: 0 },
@@ -233,19 +233,23 @@ async function apiDetail(id: string, day?: string): Promise<SiteDetail | null> {
 
 /**
  * The fleet.
- * * Rust API configured: everything comes from it, demo sites included (its
- *   simulator streams them through the same pipeline as a real dock, so they
- *   carry live: false). Signed-out visitors see only those demo sites.
+ * * Rust API configured: the signed-in person's org sites (`who`), then the
+ *   public demo sites (the simulator streams them through the same pipeline as
+ *   a real dock, so they carry live: false). Signed-out visitors see only those.
  * * Otherwise: Supabase live sites (signed in), then the in-browser demo fleet.
  */
-export async function getFleet(opts: { live?: boolean } = {}): Promise<SiteSummary[]> {
+export async function getFleet(opts: { live?: boolean; who?: Caller | null } = {}): Promise<SiteSummary[]> {
   if (apiConfigured()) {
-    const all = await apiSummaries().catch((e) => {
+    const fail = (e: unknown) => {
       console.error("[data] fleet unavailable:", e instanceof Error ? e.message : e);
-      return null;
-    });
-    if (all) return opts.live === false ? all.filter((x) => !x.live) : all;
-    return [];
+      return [] as SiteSummary[];
+    };
+    const [mine, demo] = await Promise.all([
+      opts.who ? apiSummaries(opts.who).catch(fail) : Promise.resolve([] as SiteSummary[]),
+      apiSummaries().then((all) => all.filter((x) => !x.live)).catch(fail),
+    ]);
+    const own = new Set(mine.map((x) => x.id));
+    return [...mine.map((x) => ({ ...x, own: true })), ...demo.filter((x) => !own.has(x.id))];
   }
   const live = opts.live === false ? [] : await liveSummaries().catch((e) => {
     console.error("[data] live fleet unavailable:", e instanceof Error ? e.message : e);
@@ -254,15 +258,24 @@ export async function getFleet(opts: { live?: boolean } = {}): Promise<SiteSumma
   return [...live, ...demoFleet(Date.now(), TARIFF)];
 }
 
-export async function getSite(id: string, opts: { live?: boolean; day?: string } = {}): Promise<SiteDetail | null> {
+/**
+ * One site. With the Rust API: from the person's org first (`own: true`, so
+ * the page offers editing by role), else a public demo site, read-only.
+ */
+export async function getSite(id: string, opts: { live?: boolean; day?: string; who?: Caller | null } = {}): Promise<SiteDetail | null> {
   if (apiConfigured()) {
-    const d = await apiDetail(id, opts.day).catch(async (e) => {
+    const read = (who?: Caller | null) => apiDetail(id, opts.day, who).catch(async (e) => {
       // A day out of range falls back to the default day.
-      if (e instanceof ApiError && e.status === 400 && opts.day) return apiDetail(id).catch(() => null);
-      if (!(e instanceof ApiError && e.status === 404)) console.error("[data] site unavailable:", e instanceof Error ? e.message : e);
+      if (e instanceof ApiError && e.status === 400 && opts.day) return apiDetail(id, undefined, who).catch(() => null);
+      if (!(e instanceof ApiError && (e.status === 404 || e.status === 403))) console.error("[data] site unavailable:", e instanceof Error ? e.message : e);
       return null;
     });
-    return d && (opts.live !== false || !d.live) ? d : null;
+    if (opts.who) {
+      const mine = await read(opts.who);
+      if (mine) return { ...mine, own: true };
+    }
+    const d = await read();
+    return d && !d.live ? d : null;
   }
   const demo = demoSite(id, Date.now(), TARIFF);
   if (demo) return demo;
@@ -278,7 +291,7 @@ export function fleetSource(sites: SiteSummary[]) {
   const demo = sites.filter((x) => !x.live).length;
   const live = sites.length - demo;
   if (apiConfigured()) {
-    if (!sites.length) return "No sites yet, or the backend is unreachable";
+    if (!sites.length) return "No sites yet, or the backend is waking up";
     return demo ? `${live} live device${live === 1 ? "" : "s"}, ${demo} simulated docks (streamed through the backend)` : "Live devices";
   }
   return liveConfigured() ? "Live devices first, then demo sites (simulated)" : "Demo data (simulated in the browser)";

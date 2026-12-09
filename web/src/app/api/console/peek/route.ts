@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
-import { ApiError, apiConfigured, apiGet } from "@/lib/api";
-import { signedIn } from "@/lib/access";
+import { apiConfigured, apiGet, errorBody } from "@/lib/api";
+import { caller } from "@/lib/access";
 
 export async function GET(req: Request) {
-  if (!(await signedIn())) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   if (!apiConfigured()) return NextResponse.json({ error: "The live backend is not configured (NEXIFY_API_URL)." }, { status: 503 });
+  const who = await caller();
+  if (!who) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const code = new URL(req.url).searchParams.get("code") ?? "";
   try {
-    return NextResponse.json(await apiGet(`/v1/claim/${encodeURIComponent(code)}`));
+    return NextResponse.json(await apiGet(`/v1/claim/${encodeURIComponent(code)}`, who));
   } catch (e) {
-    const status = e instanceof ApiError ? e.status : 502;
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Backend unreachable." }, { status });
+    const { status, error } = errorBody(e);
+    return NextResponse.json({ error }, { status });
   }
 }

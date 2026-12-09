@@ -7,6 +7,7 @@ use crate::state::AppState;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
+use domain::account::Role;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -68,7 +69,8 @@ pub async fn patch_site(
     Path(id): Path<String>,
     Json(e): Json<SiteEdit>,
 ) -> ApiResult<Json<Value>> {
-    let org = app.auth_console(&h).await?;
+    let p = app.auth_org(&h, Role::Admin).await?;
+    let org = p.org.clone();
     let mut site = own_site(&app, &org, &id).await?;
     if let Some(n) = e.name {
         let n = n.trim();
@@ -111,7 +113,8 @@ pub async fn patch_device(
     Path(id): Path<String>,
     Json(e): Json<DeviceEdit>,
 ) -> ApiResult<Json<Value>> {
-    let org = app.auth_console(&h).await?;
+    let p = app.auth_org(&h, Role::Admin).await?;
+    let org = p.org.clone();
     own_device(&app, &org, &id).await?;
     let name = e.name.trim();
     if name.is_empty() || name.chars().count() > 60 {
@@ -127,7 +130,8 @@ pub async fn delete_device(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResult<Json<Value>> {
-    let org = app.auth_console(&h).await?;
+    let p = app.auth_org(&h, Role::Admin).await?;
+    let org = p.org.clone();
     let dev = own_device(&app, &org, &id).await?;
     if !app.store().unclaim_device(&id, &org).await? {
         return Err(ApiError::new(
@@ -154,25 +158,20 @@ pub struct Ack {
     by: Option<String>,
 }
 
-fn who(by: Option<String>) -> String {
-    by.map(|b| b.trim().chars().take(40).collect::<String>())
-        .filter(|b| !b.is_empty())
-        .unwrap_or_else(|| "Console".into())
-}
-
 pub async fn ack_case(
     State(app): State<AppState>,
     h: HeaderMap,
     Path((site, case)): Path<(String, String)>,
     body: Option<Json<Ack>>,
 ) -> ApiResult<Json<Value>> {
-    let org = app.auth_console(&h).await?;
+    let p = app.auth_org(&h, Role::Operator).await?;
+    let org = p.org.clone();
     own_site(&app, &org, &site).await?;
     let cid = case_id(&case)?;
     if app.store().case(&site, cid).await?.is_none() {
         return Err(ApiError::not_found("Case not found."));
     }
-    let by = who(body.map(|b| b.0.by).unwrap_or_default());
+    let by = p.who(body.map(|b| b.0.by).unwrap_or_default());
     app.store().ack_case(&site, cid, &by).await?;
     Ok(Json(json!({ "ok": true, "by": by })))
 }
@@ -190,7 +189,8 @@ pub async fn note_case(
     Path((site, case)): Path<(String, String)>,
     Json(n): Json<Note>,
 ) -> ApiResult<Json<Value>> {
-    let org = app.auth_console(&h).await?;
+    let p = app.auth_org(&h, Role::Operator).await?;
+    let org = p.org.clone();
     own_site(&app, &org, &site).await?;
     let cid = case_id(&case)?;
     if app.store().case(&site, cid).await?.is_none() {
@@ -200,7 +200,7 @@ pub async fn note_case(
     if text.is_empty() || text.chars().count() > 1000 {
         return Err(ApiError::bad("A note must be 1–1000 characters."));
     }
-    let note = json!({ "t": domain::time::now() * 1000, "by": who(n.by), "text": text });
+    let note = json!({ "t": domain::time::now() * 1000, "by": p.who(n.by), "text": text });
     app.store()
         .add_case_note(&site, cid, &note.to_string())
         .await?;
@@ -236,7 +236,8 @@ pub async fn post_command(
     Path(id): Path<String>,
     Json(c): Json<NewCommand>,
 ) -> ApiResult<Json<Value>> {
-    let org = app.auth_console(&h).await?;
+    let p = app.auth_org(&h, Role::Operator).await?;
+    let org = p.org.clone();
     let dev = own_device(&app, &org, &id).await?;
     if dev.kind.as_deref() != Some("dock") {
         return Err(ApiError::bad("Only a dock takes commands."));
@@ -256,7 +257,10 @@ pub async fn post_command(
             json!({ "ok": true, "command": command_view(&p), "already": true }),
         ));
     }
-    let row = app.store().queue_command(&id, &c.kind, &who(c.by)).await?;
+    let row = app
+        .store()
+        .queue_command(&id, &c.kind, &p.who(c.by))
+        .await?;
     Ok(Json(json!({ "ok": true, "command": command_view(&row) })))
 }
 
@@ -265,7 +269,8 @@ pub async fn list_commands(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResult<Json<Value>> {
-    let org = app.auth_console(&h).await?;
+    let p = app.auth_org(&h, Role::Viewer).await?;
+    let org = p.org.clone();
     own_device(&app, &org, &id).await?;
     let rows = app.store().commands(&id, 8).await?;
     Ok(Json(
@@ -278,7 +283,8 @@ pub async fn cancel_command(
     h: HeaderMap,
     Path((id, cmd)): Path<(String, String)>,
 ) -> ApiResult<Json<Value>> {
-    let org = app.auth_console(&h).await?;
+    let p = app.auth_org(&h, Role::Operator).await?;
+    let org = p.org.clone();
     own_device(&app, &org, &id).await?;
     let cid = case_id(&cmd)?;
     let Some(c) = app
