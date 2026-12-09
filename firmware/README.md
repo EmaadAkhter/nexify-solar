@@ -99,7 +99,8 @@ came back. If it didn't, the cause was not dust and a `recovery` event says so.
 - The pump only runs during the mist pass and never longer than 30 s.
 - The I–V sweep always finishes by putting the panel back on the load and emptying C1.
 - A loop guard switches everything off and restarts the board if the main loop stalls for 30 s.
-- Uploads pause while the robot moves or a sweep runs.
+- Uploads pause while a sweep runs. While the robot moves only a short upload every 10 s (2.5 s
+  timeout) goes out, so a Stop from the console can arrive; the robot task does not depend on it.
 
 ## Tests without a board
 
