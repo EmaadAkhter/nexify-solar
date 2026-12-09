@@ -81,7 +81,7 @@ export function Hero() {
           <source type="image/avif" srcSet="/media/hero-narrow-640.avif 640w, /media/hero-narrow-960.avif 960w, /media/hero-narrow-1280.avif 1280w" sizes="100vw" />
           <source type="image/webp" srcSet="/media/hero-narrow-640.webp 640w, /media/hero-narrow-960.webp 960w, /media/hero-narrow-1280.webp 1280w" sizes="100vw" />
           <img src="/media/hero-narrow-960.webp" width={1280} height={960} fetchPriority="high" decoding="async"
-            alt="A row of four rooftop solar panels at sunset with the Nexify dock at one end. The yellow brush carriage is half-way along the rails; the panels behind it are clean, the ones ahead are still dusty." />
+            alt="The Nexify robot on a rooftop at sunset: a solar panel on its frame, the white brush carriage part-way along the rails, the glass it has passed clean and the rest still dusty, and the dock it parks in at the end of the rails." />
         </picture>
         {mode !== "poster" && (
           <div className={h.canvas}>

@@ -1,18 +1,17 @@
 "use client";
-// Home hero: the dock on a rooftop at golden hour, running its loop.
+// Home hero: the robot (from the Fusion 360 assembly) on a rooftop at golden hour, running its loop.
 // Dust settles, the twin cell dims, the carriage sweeps, output recovers.
 // Loaded only on capable devices, after the poster has painted (see Hero.tsx).
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { DockModel, GROUND, PARK, X0, initialState, type State } from "./model";
+import { DockModel, END, GROUND, PARK, initialState, type State } from "./model";
 
 export const LOOP_S = 16;
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const ease = (a: number, b: number, x: number) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const END = X0 - 0.2;
 
 export type Tick = { phase: number; dust: number; stage: 0 | 1 | 2 | 3 | 4 };
 
@@ -71,9 +70,9 @@ function Driver({ state, still, onTick, onSlow, onReady, wide }: {
     // Wide frames keep the row to the right of the headline; narrow frames centre it.
     // The page says which framing its poster uses; the /render tool decides by aspect.
     const narrow = forced === undefined ? size.width / Math.max(1, size.height) < 1.5 : !forced;
-    look.set(narrow ? 0.8 : -1.95, narrow ? -0.25 : -0.2, 0);
+    look.set(narrow ? 0.55 : -2.3, narrow ? 0.15 : 0.15, 0);
     const az = -0.42 + Math.sin(t * 0.18) * 0.05;
-    const r = narrow ? 8.4 : 9.6;
+    const r = narrow ? 7.2 : 10.2;
     camera.position.set(Math.sin(az) * r + (narrow ? 0.2 : -0.6), 2.6 + Math.sin(t * 0.13) * 0.05, Math.cos(az) * r);
     camera.lookAt(look);
     if (onTick && (still !== undefined || clock.current - lastTick.current > 0.2)) {
@@ -114,8 +113,11 @@ export default function HeroScene({ active = true, still, onTick, onSlow, onRead
         <meshStandardMaterial color="#7a7e88" roughness={0.9} />
       </mesh>
       <fog attach="fog" args={["#201e1b", 9, 20]} />
-      <DockModel state={state} />
-      <Driver state={state} still={still} onTick={onTick} onSlow={onSlow} onReady={onReady} wide={wide} />
+      {/* The driver mounts with the model, so the first frame it reports has the robot in it. */}
+      <Suspense fallback={null}>
+        <DockModel state={state} />
+        <Driver state={state} still={still} onTick={onTick} onSlow={onSlow} onReady={onReady} wide={wide} />
+      </Suspense>
     </Canvas>
   );
 }

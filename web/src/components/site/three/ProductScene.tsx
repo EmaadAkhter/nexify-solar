@@ -2,9 +2,9 @@
 // Product page: the dock on its own, to turn over and pull apart.
 // Renders on demand: a frame is drawn only while something is moving.
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { DockModel, GROUND, PARK, initialState, type State } from "./model";
+import { CARRIAGE_X, DockModel, GROUND, initialState, type State } from "./model";
 
 export type View = { yaw: number; explode: boolean };
 
@@ -14,7 +14,7 @@ function Rig({ view, state, onSlow, onReady, tick }: {
   const { camera, gl, invalidate } = useThree();
   useEffect(() => { invalidate(); }, [tick, invalidate]);
   const yaw = useRef(view.current.yaw);
-  const look = useMemo(() => new THREE.Vector3(0.55, -0.15, 0), []);
+  const look = useMemo(() => new THREE.Vector3(0, 0.05, 0), []);
   const ready = useRef(false);
   useEffect(() => {
     const el = gl.domElement;
@@ -28,7 +28,7 @@ function Rig({ view, state, onSlow, onReady, tick }: {
     yaw.current += (v.yaw - yaw.current) * k;
     st.explode += ((v.explode ? 1 : 0) - st.explode) * k;
     const moving = Math.abs(v.yaw - yaw.current) > 1e-3 || Math.abs((v.explode ? 1 : 0) - st.explode) > 1e-3;
-    const r = 7.2;
+    const r = 7.8;
     camera.position.set(Math.sin(yaw.current) * r, 2.6, Math.cos(yaw.current) * r);
     camera.lookAt(look);
     if (moving) invalidate();
@@ -40,7 +40,7 @@ function Rig({ view, state, onSlow, onReady, tick }: {
 export default function ProductScene({ view, onSlow, onReady, still, tick = 0 }: {
   view: React.MutableRefObject<View>; onSlow?: () => void; onReady?: () => void; still?: boolean; tick?: number;
 }) {
-  const state = useRef<State>({ ...initialState(), dust: 0, twinDim: 0.2, carriage: PARK - 0.9, explode: view.current.explode ? 1 : 0 });
+  const state = useRef<State>({ ...initialState(), dust: 0, twinDim: 0.2, carriage: CARRIAGE_X, explode: view.current.explode ? 1 : 0 });
   return (
     <Canvas frameloop="demand" shadows dpr={still ? 2 : [1, 1.75]} camera={{ fov: 32, near: 0.1, far: 60, position: [3, 2.6, 5] }}
       gl={{ antialias: true, alpha: true }} aria-hidden>
@@ -52,8 +52,10 @@ export default function ProductScene({ view, onSlow, onReady, still, tick = 0 }:
         <circleGeometry args={[4.2, 64]} />
         <meshStandardMaterial color="#2b2824" roughness={0.9} />
       </mesh>
-      <DockModel state={state} />
-      <Rig view={view} state={state} onSlow={onSlow} onReady={onReady} tick={tick} />
+      <Suspense fallback={null}>
+        <DockModel state={state} />
+        <Rig view={view} state={state} onSlow={onSlow} onReady={onReady} tick={tick} />
+      </Suspense>
     </Canvas>
   );
 }
