@@ -1,0 +1,123 @@
+@import "@fontsource-variable/archivo/wdth.css";
+
+/* ------------------------------------------------------------------------
+   Nexify design tokens
+   The look comes from the panel itself: monocrystalline cell blue, the
+   silver of busbars and frames, and sunlight amber for "what the sun
+   should give". The signature shape is the pseudo-square cell with clipped
+   corners (.cell). Type is one family, Archivo, used wide for headlines and
+   normal width for reading.
+   ------------------------------------------------------------------------ */
+:root {
+  --font: "Archivo Variable", "Archivo", system-ui, sans-serif;
+
+  /* Light (website) */
+  --paper: #eef1f6;
+  --paper-2: #e3e8f0;
+  --paper-3: #d6dde8;
+  --ink: #0e1b3d;
+  --ink-2: #44516f;
+  --ink-3: #6a7591;
+  --cell: #1c3478;
+  --cell-2: #27459a;
+  --busbar: #a7b2c5;
+  --line: #c6cfdd;
+  --sun: #f2a900;
+  --sun-ink: #7a5200;
+
+  /* Causes, light surface */
+  --c-cloud: #257de0;
+  --c-dust: #b77c00;
+  --c-shade: #6a4ce2;
+  --c-wiring: #d93a3b;
+  --c-unexplained: #8b93a8;
+  --v-healthy: #0d8a5e;
+  --v-ref: #c9651a;
+  --v-quiet: #6a7591;
+
+  --radius: 3px;
+  --chamfer: 10px;
+  --maxw: 1180px;
+}
+
+/* Dark (console). Selected steps, validated against --night. */
+.console {
+  --paper: #0b1531;
+  --paper-2: #11204a;
+  --paper-3: #18295a;
+  --ink: #e8ecf5;
+  --ink-2: #a3b0cc;
+  --ink-3: #7c89a8;
+  --line: #24376b;
+  --busbar: #3a4f86;
+  --sun: #f5b83a;
+  --sun-ink: #f5b83a;
+  --c-cloud: #338ced;
+  --c-dust: #d28e05;
+  --c-shade: #9887ef;
+  --c-wiring: #eb6263;
+  --c-unexplained: #6b7794;
+  --v-healthy: #3cc48f;
+  --v-ref: #f28e40;
+  --v-quiet: #8390b0;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+a { color: inherit; }
+img, svg { display: block; max-width: 100%; }
+h1, h2, h3 { font-stretch: 125%; font-weight: 650; line-height: 1.08; letter-spacing: -0.01em; margin: 0; }
+h1 { font-size: clamp(2.3rem, 5.4vw, 4.4rem); }
+h2 { font-size: clamp(1.7rem, 3.2vw, 2.6rem); }
+h3 { font-size: 1.2rem; line-height: 1.2; }
+p { margin: 0; }
+:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+::selection { background: var(--sun); color: #0e1b3d; }
+
+/* The cell: a pseudo-square with clipped corners, like a mono PV cell. */
+.cell {
+  clip-path: polygon(var(--chamfer) 0, calc(100% - var(--chamfer)) 0, 100% var(--chamfer),
+    100% calc(100% - var(--chamfer)), calc(100% - var(--chamfer)) 100%, var(--chamfer) 100%,
+    0 calc(100% - var(--chamfer)), 0 var(--chamfer));
+}
+
+/* Busbar texture: faint vertical lines, used behind big moments only. */
+.busbars {
+  background-image: repeating-linear-gradient(90deg, transparent 0 46px, color-mix(in oklab, var(--busbar) 35%, transparent) 46px 47px);
+}
+
+.wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  font: inherit; font-weight: 600; font-size: 16px;
+  padding: 13px 22px; border-radius: var(--radius); border: 1px solid transparent;
+  text-decoration: none; cursor: pointer; transition: background-color .15s, border-color .15s;
+}
+.btn-primary { background: var(--sun); color: #0e1b3d; }
+.btn-primary:hover { background: #ffbe1f; }
+.btn-quiet { background: transparent; border-color: var(--line); color: var(--ink); }
+.btn-quiet:hover { border-color: var(--ink-3); }
+
+.muted { color: var(--ink-2); }
+.small { font-size: 14px; }
+.tag-sim {
+  display: inline-block; font-size: 12.5px; font-weight: 600; padding: 2px 8px; border-radius: 2px;
+  background: color-mix(in oklab, var(--sun) 18%, transparent); color: var(--sun-ink);
+}
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
