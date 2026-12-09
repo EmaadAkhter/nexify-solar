@@ -1,7 +1,23 @@
 .loop { position: relative; }
-.item { transition: border-color 0.5s ease; }
+.item { transition: border-color var(--dur-2) var(--ease); }
 .item[data-on="true"] { border-top-color: var(--sun); }
-.glyph { width: 80px; height: 64px; display: block; margin: 12px 0 4px; color: var(--cell); transition: color 0.5s ease; }
-@media (prefers-color-scheme: dark) { .glyph { color: var(--busbar); } }
-.item[data-on="true"] .glyph { color: var(--sun); }
-@media (prefers-reduced-motion: reduce) { .item, .glyph { transition: none; } }
+.glyph { width: 80px; height: 64px; display: block; margin: var(--s-3) 0 var(--s-1); color: var(--cell-2); transition: color var(--dur-2); }
+.item[data-on="true"] .glyph { color: var(--sun-ink); }
+/* Draw-in: every shape has pathLength=1 */
+.glyph :not([stroke-dasharray]) { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.glyph [stroke-dasharray] { transition: opacity var(--dur-3) var(--ease); }
+.loop[data-drawn="false"] .glyph :not([stroke-dasharray]) { stroke-dashoffset: 1; }
+.loop[data-drawn="false"] .glyph [stroke-dasharray] { opacity: 0; }
+.loop[data-drawn="false"] .item h3, .loop[data-drawn="false"] .item p { opacity: 0; transform: translateY(12px); }
+.glyph * { transition: stroke-dashoffset var(--dur-3) var(--ease); }
+.item h3, .item p { transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease); }
+.item[data-k="1"] .glyph *, .item[data-k="1"] h3, .item[data-k="1"] p { transition-delay: 0.2s; }
+.item[data-k="2"] .glyph *, .item[data-k="2"] h3, .item[data-k="2"] p { transition-delay: 0.4s; }
+.item[data-k="3"] .glyph *, .item[data-k="3"] h3, .item[data-k="3"] p { transition-delay: 0.6s; }
+/* No JavaScript: show everything drawn. */
+@media (scripting: none) {
+  .loop[data-drawn="false"] .glyph :not([stroke-dasharray]) { stroke-dashoffset: 0; }
+  .loop[data-drawn="false"] .glyph [stroke-dasharray] { opacity: 1; }
+  .loop[data-drawn="false"] .item h3, .loop[data-drawn="false"] .item p { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .item, .glyph, .glyph *, .item h3, .item p { transition: none; } }

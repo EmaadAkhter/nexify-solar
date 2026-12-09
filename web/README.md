@@ -52,31 +52,22 @@ fallback.
    - Edits go through `/api/console/edit/...`, which passes only the allowed calls and adds
      the token on the server.
 
-### Motion
+### Motion, 3D and the posters
 
-- Home: `components/site/roof/` is a pinned scroll story. The roof is built from code (no model
-  file): a top-down plan drawn in edges lifts into a 3D roof, dust settles, the carriage cleans.
-  It renders only on scroll (`frameloop="demand"`), shows a still frame with reduced motion, and
-  falls back to text without WebGL.
-- How it works: `LayerStepper` animates six situations in 2D; arrow keys step through them.
-- Console: `IvHistory` turns one sweep per day into a 3D surface, with a day slider and a table view.
+- Every 3D scene is built from code (`components/site/three/model.tsx`, no model files) and has a
+  still poster rendered from the same scene (`public/media/`). The poster paints first and is the
+  LCP image. The live scene loads on idle only when `canRun3D()` passes: a 1024 px+ screen with a
+  fine pointer, WebGL2, 4+ cores, 4+ GB memory, no Save-Data, no 2G/3G, no reduced motion. Slow
+  first frames or a lost WebGL context put the poster back.
+- Home hero (`components/site/Hero.tsx`): the dock running its loop, dust, sweep, recovery, with a
+  simulated readout. Product page (`ProductViewer.tsx`): turn the dock and pull the parts apart.
+  Home roof story (`roof/`): the pinned 2D-to-3D scroll; GSAP loads only for the live version.
+- Re-render the posters after changing a scene: `npm run dev`, then `node scripts/posters.mjs`
+  (uses the dev-only `/render` page).
+- Design tokens and component states: `/styleguide` (not linked, not indexed).
 
-## Connect the real dock (v1, Supabase)
+### Security headers
 
-1. Create a free Supabase project. In its SQL editor run `supabase/schema.sql`. Before running,
-   change `'change-me'` at the bottom to your own device key.
-2. Deploy `web/` to Vercel (root directory `web`). Set `SUPABASE_URL` and
-   `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project settings → API). The key stays on the server.
-3. In `firmware/dock/include/secrets.h` set `CLOUD_INGEST_URL` to `https://<your-app>.vercel.app/api/ingest`,
-   `CLOUD_DEVICE_ID` to `dock-01` and `CLOUD_DEVICE_KEY` to the key from step 1. Upload the firmware.
-4. The rig appears at the top of `/console` as a live site. Pages refresh every 20 s.
-
-Optional: `NEXT_PUBLIC_TARIFF_INR` (₹/kWh, default 7), `RESEND_API_KEY` + `PILOT_INBOX` to email pilot requests.
-
-## Design notes
-
-- One family, Archivo: wide (125%) for headlines, normal width for reading. Tabular numbers everywhere.
-- Colours from the panel: cell blue, busbar silver, sunlight amber (amber always means "what the sun should give").
-- The clipped-corner `.cell` shape is the mono PV cell; it is used for containers that hold evidence.
-- Cause colours (cloud, dust, shade, wiring) were checked for colour-blind separation in light and dark mode.
-- The console leads with the verdict sentence, not a chart: that is the product.
+`src/proxy.ts` sets a nonce-based Content-Security-Policy on every page (`src/lib/csp.ts`), so pages
+render per request. The marketing site allows no inline styles; `/console` allows inline style
+attributes only, because its charts set them.

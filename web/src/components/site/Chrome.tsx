@@ -1,26 +1,46 @@
+"use client";
 import Link from "next/link";
-import s from "./site.module.css";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
+import s from "./chrome.module.css";
 
 const NAV = [
   { href: "/how-it-works", label: "How it works" },
   { href: "/product", label: "Product" },
   { href: "/installers", label: "For installers" },
   { href: "/savings", label: "Savings" },
-  { href: "/about", label: "About" },
+  { href: "/about", label: "Team" },
 ];
 
+function Mark() {
+  return <span className={`cell ${s.mark}`} aria-hidden />;
+}
+
 export function Header() {
+  const path = usePathname();
+  const menu = useRef<HTMLDetailsElement>(null);
+  // Close the small-screen menu after navigating.
+  useEffect(() => { if (menu.current) menu.current.open = false; }, [path]);
+  const links = NAV.map((n) => (
+    <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>{n.label}</Link>
+  ));
   return (
     <header className={s.header}>
-      <div className={`wrap ${s.headerIn}`}>
-        <Link href="/" className={s.logo}><span className={`cell ${s.logoMark}`} />Nexify</Link>
-        <nav className={s.nav} aria-label="Main">
-          {NAV.map((n) => <Link key={n.href} href={n.href}>{n.label}</Link>)}
-        </nav>
-        <div className={s.headerCtas}>
-          <Link href="/console" className="btn btn-quiet">Open the console</Link>
+      <div className={`wrap ${s.bar}`}>
+        <Link href="/" className={s.logo} aria-label="Nexify, home"><Mark />Nexify</Link>
+        <nav className={s.nav} aria-label="Main">{links}</nav>
+        <div className={s.ctas}>
+          <Link href="/console" className="btn btn-quiet on-night">Open the console</Link>
           <Link href="/pilot" className="btn btn-primary">Request a pilot</Link>
         </div>
+        <details className={s.menu} ref={menu}>
+          <summary aria-label="Menu"><span className={s.burger} aria-hidden /><span className={s.menuLabel}>Menu</span></summary>
+          <nav className={s.sheet} aria-label="Main, small screens">
+            {links}
+            <Link href="/console">Open the console</Link>
+            <Link href="/pilot" className="btn btn-primary">Request a pilot</Link>
+          </nav>
+        </details>
       </div>
     </header>
   );
@@ -29,24 +49,24 @@ export function Header() {
 export function Footer() {
   return (
     <footer className={s.footer}>
-      <div className={`wrap ${s.footerGrid}`}>
+      <div className={`wrap ${s.grid}`}>
         <div>
-          <p style={{ color: "var(--ink)", fontWeight: 600 }}>Nexify</p>
-          <p style={{ marginTop: 8, maxWidth: "32em" }}>
+          <p className={s.fLogo}><Mark />Nexify</p>
+          <p className={s.fText}>
             Built by Team Nexify, Rizvi College of Engineering, Mumbai, for the Vishwakarma Awards 2026–27
             (IIT Hyderabad, Sustainable Energy track). Stage 3 prototype.
           </p>
         </div>
-        <div>
-          <h3>Product</h3>
+        <nav aria-label="Footer, product">
+          <h2>Product</h2>
           {NAV.slice(0, 4).map((n) => <Link key={n.href} href={n.href}>{n.label}</Link>)}
-        </div>
-        <div>
-          <h3>Talk to us</h3>
+        </nav>
+        <nav aria-label="Footer, contact">
+          <h2>Talk to us</h2>
           <Link href="/pilot">Request a pilot</Link>
           <Link href="/console">Open the console</Link>
           <Link href="/about">Team</Link>
-        </div>
+        </nav>
       </div>
     </footer>
   );

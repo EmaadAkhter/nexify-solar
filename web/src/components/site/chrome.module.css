@@ -1,0 +1,56 @@
+/* Header and footer sit on the night ground on every page: the brand bar. */
+.header { position: sticky; top: 0; z-index: 20; background: var(--night); color: var(--on-night); border-bottom: 1px solid var(--night-line); }
+.bar { display: flex; align-items: center; gap: var(--s-6); height: 68px; }
+.logo { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-stretch: 125%; font-weight: 700; font-size: 1.25rem; text-decoration: none; }
+.mark { width: 20px; height: 20px; background: var(--cell-2); --chamfer: 5px; position: relative; flex: none; }
+.mark::after { content: ""; position: absolute; inset: 6px; background: var(--sun); }
+
+.nav { display: none; gap: var(--s-1); font-size: var(--t-sm); }
+.nav a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-3); text-decoration: none; color: var(--on-night-2); border-radius: var(--radius); }
+.nav a:hover { color: var(--on-night); }
+.nav a[aria-current="page"] { color: var(--on-night); box-shadow: inset 0 -2px 0 var(--sun-night); }
+.ctas { display: none; margin-left: auto; gap: var(--s-2); }
+.ctas :global(.btn) { white-space: nowrap; padding: var(--s-2) var(--s-4); font-size: var(--t-sm); }
+
+/* Small screens: a native disclosure, so the menu works without JavaScript. */
+.menu { margin-left: auto; }
+.menu summary {
+  list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: var(--s-2);
+  min-height: var(--tap); min-width: var(--tap); padding: 0 var(--s-3);
+  border: 1px solid var(--night-line); border-radius: var(--radius); font-weight: 600; font-size: var(--t-sm);
+}
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary:hover { border-color: var(--on-night-2); }
+.burger, .burger::before, .burger::after { display: block; width: 18px; height: 2px; background: currentColor; position: relative; transition: transform var(--dur-1), background-color var(--dur-1); }
+.burger::before, .burger::after { content: ""; position: absolute; left: 0; }
+.burger::before { top: -6px; }
+.burger::after { top: 6px; }
+.menu[open] .burger { background: transparent; }
+.menu[open] .burger::before { transform: translateY(6px) rotate(45deg); }
+.menu[open] .burger::after { transform: translateY(-6px) rotate(-45deg); }
+.sheet {
+  position: absolute; left: 0; right: 0; top: 68px; background: var(--night); border-bottom: 1px solid var(--night-line);
+  display: flex; flex-direction: column; padding: var(--s-2) var(--gutter) var(--s-5);
+}
+.sheet a { display: flex; align-items: center; min-height: 48px; text-decoration: none; border-bottom: 1px solid var(--night-line); font-size: var(--t-lg); }
+.sheet a[aria-current="page"] { color: var(--sun-night); }
+.sheet :global(.btn) { margin-top: var(--s-4); border-bottom: 0; }
+
+@media (min-width: 1100px) {
+  .nav, .ctas { display: flex; }
+  .menu { display: none; }
+}
+@media (min-width: 640px) and (max-width: 1099.98px) {
+  .ctas { display: flex; }
+  .ctas :global(.btn-quiet) { display: none; }
+  .menu { margin-left: 0; }
+}
+
+.footer { background: var(--night); color: var(--on-night-2); padding: var(--s-8) 0; font-size: var(--t-sm); }
+.grid { display: grid; gap: var(--s-6); }
+.fLogo { display: flex; align-items: center; gap: var(--s-2); color: var(--on-night); font-weight: 700; font-stretch: 125%; font-size: 1.125rem; }
+.fText { margin-top: var(--s-3); max-width: 32em; }
+.footer h2 { font-size: var(--t-sm); color: var(--on-night); margin-bottom: var(--s-2); font-stretch: 100%; letter-spacing: 0; }
+.footer a { display: flex; align-items: center; min-height: var(--tap); text-decoration: none; }
+.footer a:hover { color: var(--on-night); text-decoration: underline; }
+@media (min-width: 768px) { .grid { grid-template-columns: 2fr 1fr 1fr; } }

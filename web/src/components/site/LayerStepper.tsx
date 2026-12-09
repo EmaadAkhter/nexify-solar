@@ -2,11 +2,8 @@
 // How-it-works: step through six situations and watch the four reference
 // layers react. A 2D drawing of the roof, animated on every step.
 import { useEffect, useRef, useState } from "react";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
 import s from "./stepper.module.css";
 
-gsap.registerPlugin(useGSAP);
 
 type Stance = "ok" | "low" | "high" | "off";
 interface Scenario {
@@ -52,17 +49,6 @@ export function LayerStepper() {
     return () => { clearInterval(id); io.disconnect(); };
   }, [auto]);
 
-  useGSAP(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
-    const tl = gsap.timeline();
-    tl.fromTo(`.${s.chip}`, { y: 8, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, stagger: 0.07, ease: "power2.out" }, 0);
-    tl.fromTo(`.${s.verdict}`, { y: 10, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: "power2.out" }, 0.25);
-    if (sc.cloud) tl.fromTo(`.${s.cloud}`, { x: -140 }, { x: 0, duration: 1.1, ease: "power2.out" }, 0);
-    if (sc.panelDust || sc.twinDust || sc.couponDust) tl.fromTo(`.${s.mote}`, { y: -60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: { each: 0.01, from: "random" }, ease: "power1.in" }, 0);
-    if (sc.wiring) tl.fromTo(`.${s.spark}`, { scale: 0.2, opacity: 0, transformOrigin: "50% 50%" }, { scale: 1, opacity: 1, duration: 0.25, repeat: 3, yoyo: true }, 0.2);
-    if (sc.shade) tl.fromTo(`.${s.shadow}`, { skewX: -30, opacity: 0 }, { skewX: 0, opacity: 0.85, duration: 0.9, ease: "power2.out" }, 0);
-  }, { scope: root, dependencies: [i] });
 
   const go = (n: number) => { setAuto(false); setI((n + S.length) % S.length); };
   const motes = (x: number, y: number, w: number, h: number, n: number, key: string) =>
@@ -70,7 +56,8 @@ export function LayerStepper() {
 
   return (
     <div ref={root} className={s.stepper} data-tone={sc.tone}>
-      <div className={s.nav} role="tablist" aria-label="Situations" onKeyDown={(e) => {
+      <div className={s.nav}>
+      <div className={s.tabList} role="tablist" aria-label="Situations" onKeyDown={(e) => {
         if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); go(i + 1); }
         if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); go(i - 1); }
       }}>
@@ -79,6 +66,7 @@ export function LayerStepper() {
             <span className={s.tabNum}>{String(k + 1).padStart(2, "0")}</span>{x.name}
           </button>
         ))}
+      </div>
         <div className={s.navFoot}>
           <button className={s.arrow} onClick={() => go(i - 1)} aria-label="Previous situation">←</button>
           <button className={s.arrow} onClick={() => go(i + 1)} aria-label="Next situation">→</button>
@@ -86,10 +74,10 @@ export function LayerStepper() {
         </div>
       </div>
 
-      <div className={s.stage} role="tabpanel" aria-live="polite">
+      <div className={s.stage} role="tabpanel" aria-live="polite" key={sc.key}>
         <svg viewBox="0 0 640 360" className={s.svg} role="img" aria-label={`${sc.name}: ${sc.why}`}>
           {/* Sun and light */}
-          <g style={{ opacity: 0.25 + 0.75 * sc.sun }} className={s.fade}>
+          <g opacity={0.25 + 0.75 * sc.sun} className={s.fade}>
             <circle cx="90" cy="62" r="30" className={s.sun} />
             {Array.from({ length: 8 }, (_, k) => {
               const a = (k / 8) * Math.PI * 2;
@@ -103,7 +91,7 @@ export function LayerStepper() {
             </g>
           )}
           {/* Sky data */}
-          <g transform="translate(560 54)" className={s.fade} style={{ opacity: sc.sky === "off" ? 0.35 : 1 }}>
+          <g transform="translate(560 54)" className={s.fade} opacity={sc.sky === "off" ? 0.35 : 1}>
             {[0, 1, 2].map((k) => <path key={k} d={`M ${-10 - k * 9} ${6 - k * 4} a ${12 + k * 9} ${12 + k * 9} 0 0 1 ${20 + k * 18} 0`} className={s.wifi} />)}
             <circle cx="0" cy="10" r="3" className={s.wifiDot} />
             {sc.sky === "off" && <line x1="-28" y1="-22" x2="28" y2="18" className={s.cross} />}
