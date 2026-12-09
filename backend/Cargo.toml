@@ -27,6 +27,10 @@ sha2 = "0.10"
 hex = "0.4"
 rand = "0.9"
 bytes = "1"
+# MQTT bridge (optional, MQTT_URL) and the CA that issues dock certificates.
+rumqttc = { version = "0.25", default-features = false, features = ["use-rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring", "crypto", "x509-parser"] }
 # Bundled web PKI roots: the runtime image has no system CA store.
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-webpki-roots"] }
 domain = { path = "crates/domain" }

@@ -2,7 +2,7 @@ mod accounts;
 mod alerts;
 mod edit;
 mod firmware;
-mod ingest;
+pub mod ingest;
 mod pairing;
 mod sites;
 mod stream;
@@ -21,6 +21,7 @@ pub fn router(app: AppState) -> Router {
         .route("/v1/ingest", post(ingest::ingest))
         .route("/v1/device/claim-code", post(pairing::claim_code))
         .route("/v1/device/whoami", post(pairing::whoami))
+        .route("/v1/device/mqtt", post(pairing::mqtt_cert))
         // factory
         .route("/v1/provision", post(pairing::provision))
         // people and orgs

@@ -1,0 +1,9 @@
+# The API's bridge (certificate CN nexify-backend) reads every dock's uplink
+# and writes every downlink.
+user nexify-backend
+topic read nexify/+/up
+topic write nexify/+/down
+
+# A dock may only publish its own uplink and read its own downlink.
+pattern write nexify/%u/up
+pattern read nexify/%u/down
