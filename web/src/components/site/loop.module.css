@@ -1,0 +1,7 @@
+.loop { position: relative; }
+.item { transition: border-color 0.5s ease; }
+.item[data-on="true"] { border-top-color: var(--sun); }
+.glyph { width: 80px; height: 64px; display: block; margin: 12px 0 4px; color: var(--cell); transition: color 0.5s ease; }
+@media (prefers-color-scheme: dark) { .glyph { color: var(--busbar); } }
+.item[data-on="true"] .glyph { color: var(--sun); }
+@media (prefers-reduced-motion: reduce) { .item, .glyph { transition: none; } }

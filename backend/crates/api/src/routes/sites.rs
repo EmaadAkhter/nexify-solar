@@ -173,6 +173,18 @@ pub async fn detail(
             q(a).total_cmp(&q(b))
         })
         .map(views::SweepView::from);
+    // One sweep per local day (the brightest), last 14 days, oldest first.
+    let mut by_day: std::collections::BTreeMap<i64, &domain::Sweep> = Default::default();
+    for sw in sweeps.iter().filter(|s| s.t >= today - 13 * 86400 && !s.v.is_empty()) {
+        let d = app.ctx.settings.local_day_start(sw.t);
+        if by_day.get(&d).is_none_or(|b| sw.g.unwrap_or(0.0) > b.g.unwrap_or(0.0)) {
+            by_day.insert(d, sw);
+        }
+    }
+    let iv_history: Vec<Value> = by_day
+        .values()
+        .map(|s| json!({ "t": s.t * 1000, "g": s.g.unwrap_or(0.0), "v": s.v, "i": s.i, "pmax": s.pmax.unwrap_or(0.0), "ff": s.ff.unwrap_or(0.0) }))
+        .collect();
     let cases: Vec<views::CaseView> = st
         .cases(&id, 12)
         .await?
@@ -208,6 +220,7 @@ pub async fn detail(
         "devices": devices,
         "attachments": attachments,
         "boxCheck": box_check,
+        "ivHistory": iv_history,
     });
     if let (Value::Object(a), Value::Object(b)) = (&mut v, extra) {
         a.extend(b);

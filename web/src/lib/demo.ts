@@ -193,6 +193,14 @@ function simulate(site: DemoSite, now: number, tariff: number): SiteDetail {
   const sweepT = last ? last.t : start + 12 * 3600000;
   const gS = last ? Math.max(500, last.gc) : 850;
   const sweep = makeSweep(site, gS, sweepT, lossesAt(site, 15.5, 0, stepAt), false);
+  // 14 days of afternoon sweeps for the I–V history surface.
+  const ivHistory = Array.from({ length: 14 }, (_, k) => {
+    const off = k - 13;
+    const l = lossesAt(site, 15.5, off, off === 0 ? stepAt : 99);
+    const sw = makeSweep({ ...site, scenario: off < -5 && site.scenario === "shade" ? "healthy" : off < 0 && site.scenario === "wiring" ? "healthy" : site.scenario },
+      900, start + off * 86400000 + 10 * 3600000, l, false);
+    return { t: sw.t, g: sw.g, v: sw.v, i: sw.i, pmax: sw.pmax, ff: sw.ff };
+  });
   const baseline = makeSweep(site, gS, sweepT - 86400000 * 10, Lnow, true);
 
   const dailyKwh = site.kw * 4.6;
@@ -277,7 +285,7 @@ function simulate(site: DemoSite, now: number, tariff: number): SiteDetail {
     nextCleanAt: v.action === "clean_scheduled" ? at(18.1) : null,
     unit: "kW", readings, river,
     riverTotalsKwh: totals as Record<Cause | "actual" | "unexplained", number>,
-    sweep, baseline, sunClock, witnesses, cases,
+    sweep, baseline, sunClock, witnesses, cases, ivHistory,
     robotProgress: site.scenario === "cleaning" ? 64 : 0, tariff,
   };
 }
@@ -285,8 +293,8 @@ function simulate(site: DemoSite, now: number, tariff: number): SiteDetail {
 export function demoFleet(now: number, tariff: number): SiteSummary[] {
   return DEMO_SITES.map((s) => {
     const d = simulate(s, now, tariff);
-    const { readings, river, riverTotalsKwh, sweep, baseline, sunClock, witnesses, cases, unit, robotProgress, tariff: _t, ...summary } = d;
-    void readings; void river; void riverTotalsKwh; void sweep; void baseline; void sunClock; void witnesses; void cases; void unit; void robotProgress; void _t;
+    const { readings, river, riverTotalsKwh, sweep, baseline, sunClock, witnesses, cases, unit, robotProgress, tariff: _t, ivHistory: _h, ...summary } = d;
+    void readings; void river; void riverTotalsKwh; void sweep; void baseline; void sunClock; void witnesses; void cases; void unit; void robotProgress; void _t; void _h;
     return summary;
   });
 }

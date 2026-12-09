@@ -12,6 +12,7 @@ import { SunClock } from "@/components/console/SunClock";
 import { CaseFiles } from "@/components/console/CaseFiles";
 import { RobotRail } from "@/components/console/RobotRail";
 import { Hardware } from "@/components/console/Hardware";
+import { IvHistory } from "@/components/console/IvHistory";
 import s from "@/components/console/console.module.css";
 
 export const dynamic = "force-dynamic";
@@ -75,6 +76,16 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
           <SunClock cells={site.sunClock} dayLabels={dayLabels} />
         </div>
       </section>
+
+      {site.ivHistory && site.ivHistory.length > 1 && (
+        <section className={s.panel}>
+          <div className={s.panelHead}>
+            <h2>I–V history, last {site.ivHistory.length} days</h2>
+            <p>One sweep a day, side by side. Dust lowers the whole edge, a shadow cuts a step, a bad connector softens the knee. Drag to turn it.</p>
+          </div>
+          <IvHistory days={site.ivHistory} />
+        </section>
+      )}
 
       <section className={`${s.panel} ${s.grid75}`}>
         <div>

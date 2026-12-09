@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { CauseExplorer } from "@/components/site/CauseExplorer";
+import { RoofStory } from "@/components/site/roof/RoofStory";
+import { LoopSteps } from "@/components/site/LoopSteps";
 import s from "@/components/site/site.module.css";
 
 export default function Home() {
@@ -22,6 +24,8 @@ export default function Home() {
           <CauseExplorer />
         </div>
       </section>
+
+      <RoofStory />
 
       <section className={`wrap ${s.section}`}>
         <div className={s.sectionHead}>
@@ -52,12 +56,7 @@ export default function Home() {
           <h2>Every ten seconds: sense, diagnose, decide, act.</h2>
           <p>The system keeps asking one question: how much power should this roof be making right now? It acts only when the answer is clearly different and it knows why.</p>
         </div>
-        <ol className={s.steps}>
-          <li className={s.step}><h3>Sense</h3><p>Panel volts and amps, a clean and a dusty reference cell, an optical dust sensor, temperatures and sky data.</p></li>
-          <li className={s.step}><h3>Diagnose</h3><p>Measured power against expected. Every 15 minutes a capacitor I–V sweep shows the curve&apos;s shape.</p></li>
-          <li className={s.step}><h3>Decide</h3><p>Dust, cloud, shade, wiring or a dirty sensor. When sources disagree the verdict is &ldquo;uncertain&rdquo;, never a guess.</p></li>
-          <li className={s.step}><h3>Act</h3><p>Dust: the robot cleans at dusk, dry first. Shade or wiring: the right person is told. Cloud: nothing.</p></li>
-        </ol>
+        <LoopSteps />
         <p style={{ marginTop: 24 }}><Link href="/how-it-works">How it decides, layer by layer</Link></p>
       </section>
 

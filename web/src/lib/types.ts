@@ -106,6 +106,8 @@ export interface SiteDetail extends SiteSummary {
   cases: CaseFile[];
   robotProgress: number;
   tariff: number;
+  /** One I–V sweep per day (the brightest), oldest first: the 3D history surface. */
+  ivHistory?: IvDay[];
   // Live sites only (Rust API): the site's devices and what is attached to the dock.
   devices?: { device_id: string; kind: string | null; name: string | null }[];
   attachments?: Attachment[];
@@ -121,3 +123,5 @@ export interface Attachment {
   first_seen: string | null;
   last_seen: string | null;
 }
+
+export interface IvDay { t: number; g: number; v: number[]; i: number[]; pmax: number; ff: number }

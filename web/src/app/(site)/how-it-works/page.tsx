@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import s from "@/components/site/site.module.css";
+import { LayerStepper } from "@/components/site/LayerStepper";
 
 export const metadata: Metadata = { title: "How it works" };
 
@@ -45,6 +46,14 @@ export default function HowItWorks() {
             <p>Open-Meteo tilted irradiance over Wi-Fi, and an on-board clear-sky model when offline. Never gets dirty; confirms trends, not 10-second readings.</p>
           </div>
         </div>
+      </section>
+
+      <section className={s.section}>
+        <div className={s.sectionHead}>
+          <h2>Six situations, four witnesses</h2>
+          <p>Pick a situation and watch which layers move. The verdict comes from the pattern, never from one reading.</p>
+        </div>
+        <LayerStepper />
       </section>
 
       <section className={s.section}>

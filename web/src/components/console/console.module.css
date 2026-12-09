@@ -179,3 +179,18 @@
 .hwState[data-ok="false"]::before { content: "○ "; }
 .muted { color: var(--ink-2); }
 @media (max-width: 640px) { .fieldGrid { grid-template-columns: 1fr; } .hw th:nth-child(4), .hw td:nth-child(4) { display: none; } }
+
+/* ---- I–V history (3D) ------------------------------------------------------ */
+.ivWrap { display: grid; gap: 14px; }
+.ivStage { position: relative; height: 380px; background: #0b1531; cursor: grab; touch-action: none; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
+.ivStage:active { cursor: grabbing; }
+.ivLoading { position: absolute; inset: 0; }
+.ivAxis { position: absolute; font-size: 12px; color: #a3b0cc; pointer-events: none; }
+.ivControls { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: center; }
+.ivSlider { display: flex; gap: 10px; align-items: center; font-weight: 600; color: var(--ink-2); font-size: 14px; }
+.ivSlider input { width: 220px; accent-color: var(--sun); }
+.ivRead { display: flex; gap: 22px; margin: 0; flex-wrap: wrap; }
+.ivRead div { display: grid; }
+.ivRead dt { font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
+.ivRead dd { margin: 0; color: var(--ink-3); font-size: 12.5px; }
+.linkBtn { font: inherit; font-size: 14px; background: none; border: 0; color: var(--ink-2); text-decoration: underline; cursor: pointer; padding: 0; }

@@ -1,0 +1,60 @@
+.stepper { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; align-items: start; --tone: var(--c-dust); }
+.stepper[data-tone="cloud"] { --tone: var(--c-cloud); }
+.stepper[data-tone="dust"] { --tone: var(--c-dust); }
+.stepper[data-tone="ref"] { --tone: var(--v-ref); }
+.stepper[data-tone="wiring"] { --tone: var(--c-wiring); }
+.stepper[data-tone="shade"] { --tone: var(--c-shade); }
+.stepper[data-tone="quiet"] { --tone: var(--v-quiet); }
+.nav { display: grid; gap: 4px; position: sticky; top: 96px; }
+.tab {
+  font: inherit; text-align: left; display: flex; gap: 12px; align-items: baseline; padding: 11px 14px; cursor: pointer;
+  background: none; border: 0; border-left: 3px solid var(--line); color: var(--ink-2); font-size: 16px;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.tab:hover { color: var(--ink); background: var(--paper-2); }
+.tab[aria-selected="true"] { color: var(--ink); font-weight: 700; border-left-color: var(--tone); background: var(--paper-2); }
+.tab:focus-visible { outline: 2px solid var(--sun); outline-offset: -2px; }
+.tabNum { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.navFoot { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; color: var(--ink-3); }
+.arrow { font: inherit; font-size: 16px; width: 34px; height: 34px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; }
+.arrow:focus-visible { outline: 2px solid var(--sun); }
+.stage { background: #0b1531; color: #e8ecf5; padding: 18px 18px 22px; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); }
+.svg { width: 100%; height: auto; display: block; }
+.fade { transition: opacity 0.6s ease; }
+.sun { fill: #f5b83a; }
+.ray { stroke: #f5b83a; stroke-width: 3; stroke-linecap: round; }
+.beam { stroke: rgba(245, 184, 58, 0.22); stroke-width: 10; stroke-linecap: round; }
+.cloud ellipse { fill: #a3b0cc; opacity: 0.92; }
+.wifi { fill: none; stroke: #a3b0cc; stroke-width: 3; stroke-linecap: round; }
+.wifiDot { fill: #a3b0cc; }
+.cross { stroke: #eb6263; stroke-width: 4; stroke-linecap: round; }
+.panel { fill: #1f3c8c; stroke: #a7b2c5; stroke-width: 2; }
+.busbar { stroke: rgba(200, 210, 230, 0.45); stroke-width: 1; }
+.mote { fill: #d28e05; }
+.shadow { fill: #0b1531; opacity: 0.85; }
+.spark path { fill: #eb6263; }
+.dock { fill: #18295a; stroke: #3a4f86; stroke-width: 2; }
+.cell { fill: #27459a; stroke: #f5b83a; stroke-width: 2; transition: fill 0.5s; }
+.dim { fill: #3a3a4a; }
+.coupon { fill: rgba(163, 176, 204, 0.25); stroke: #a3b0cc; stroke-width: 1.5; }
+.ir { stroke: #eb6263; stroke-width: 2; stroke-dasharray: 3 3; }
+.cap { fill: #a3b0cc; font-size: 11px; text-anchor: middle; font-family: var(--font); }
+.chips { list-style: none; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.chip { padding: 10px 12px; background: #11204a; display: grid; gap: 2px; font-size: 13px; color: #a3b0cc; border-top: 3px solid #3a4f86; }
+.chip b { font-size: 16px; color: #e8ecf5; }
+.chip[data-stance="low"] { border-top-color: #eb6263; }
+.chip[data-stance="high"] { border-top-color: #f28e40; }
+.chip[data-stance="off"] { border-top-color: #6b7794; }
+.chip[data-stance="ok"] { border-top-color: #3cc48f; }
+.verdict { margin-top: 16px; border-left: 5px solid var(--tone); padding: 4px 0 4px 16px; }
+.verdict b { font-size: 22px; font-stretch: 115%; }
+.verdict p { color: #a3b0cc; margin-top: 6px; font-size: 16px; max-width: 60ch; }
+@media (max-width: 860px) {
+  .stepper { grid-template-columns: 1fr; }
+  .nav { position: static; grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; gap: 0; }
+  .tab { border-left: 0; border-bottom: 3px solid var(--line); white-space: nowrap; }
+  .tab[aria-selected="true"] { border-bottom-color: var(--tone); }
+  .navFoot { display: none; }
+  .chips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .fade, .cell, .tab { transition: none; } }
