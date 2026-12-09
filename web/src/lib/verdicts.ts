@@ -16,7 +16,7 @@ export const VERDICT: Record<Verdict, { title: string; short: string; color: str
 
 export const ACTION: Record<Action, string> = {
   none: "Nothing to do",
-  clean_scheduled: "Robot cleans at the next dusk window",
+  clean_scheduled: "Clean at the next dusk window",
   cleaning: "Robot is cleaning now",
   check_shade: "Look for something new shading the panels",
   call_installer: "Send a technician to check connectors",

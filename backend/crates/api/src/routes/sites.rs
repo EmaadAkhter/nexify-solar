@@ -18,7 +18,7 @@ async fn site_dock(app: &AppState, site_id: &str) -> ApiResult<Option<String>> {
         .map(|d| d.device_id.clone()))
 }
 
-async fn summary(app: &AppState, s: &store::SiteRow) -> ApiResult<SiteSummary> {
+pub(crate) async fn summary(app: &AppState, s: &store::SiteRow) -> ApiResult<SiteSummary> {
     let dock = site_dock(app, &s.site_id).await?;
     let st = match &dock {
         Some(d) => app.store().state(d).await?.unwrap_or_default(),
@@ -37,7 +37,7 @@ async fn summary(app: &AppState, s: &store::SiteRow) -> ApiResult<SiteSummary> {
         city: s.city.clone().unwrap_or_default(),
         system_kw: kw,
         installer: String::new(),
-        live: true,
+        live: !s.demo.unwrap_or(false),
         last_seen: st.last_seen.map(|t| t.timestamp_millis()),
         verdict,
         confidence: st.confidence.unwrap_or(0),
@@ -70,7 +70,12 @@ pub async fn list(State(app): State<AppState>, h: HeaderMap) -> ApiResult<Json<V
     let org = app.auth_console(&h).await?;
     let sites = app.store().sites(&org).await?;
     let mut out = Vec::with_capacity(sites.len());
-    for s in &sites {
+    // With the simulator off, its demo sites disappear from the console.
+    let show_demo = app.ctx.settings.simulator;
+    for s in sites
+        .iter()
+        .filter(|s| show_demo || !s.demo.unwrap_or(false))
+    {
         out.push(summary(&app, s).await?);
     }
     Ok(Json(out))
@@ -102,6 +107,7 @@ pub async fn insert_site(app: &AppState, org: &str, ns: NewSite) -> ApiResult<St
             lon: ns.lon,
             system_kw: ns.system_kw,
             tariff_inr: ns.tariff_inr,
+            demo: None,
         })
         .await?;
     Ok(site_id)
@@ -175,9 +181,15 @@ pub async fn detail(
         .map(views::SweepView::from);
     // One sweep per local day (the brightest), last 14 days, oldest first.
     let mut by_day: std::collections::BTreeMap<i64, &domain::Sweep> = Default::default();
-    for sw in sweeps.iter().filter(|s| s.t >= today - 13 * 86400 && !s.v.is_empty()) {
+    for sw in sweeps
+        .iter()
+        .filter(|s| s.t >= today - 13 * 86400 && !s.v.is_empty())
+    {
         let d = app.ctx.settings.local_day_start(sw.t);
-        if by_day.get(&d).is_none_or(|b| sw.g.unwrap_or(0.0) > b.g.unwrap_or(0.0)) {
+        if by_day
+            .get(&d)
+            .is_none_or(|b| sw.g.unwrap_or(0.0) > b.g.unwrap_or(0.0))
+        {
             by_day.insert(d, sw);
         }
     }

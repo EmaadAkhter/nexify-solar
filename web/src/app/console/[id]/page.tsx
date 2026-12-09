@@ -33,7 +33,7 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
       <div className={s.crumb}>
         <Link href="/console">Fleet</Link><span aria-hidden>/</span>
         <span>{site.name}, {site.city}</span>
-        <span className="tag-sim">{site.live ? `Live device, last report ${ago(site.lastSeen)}` : "Demo data (simulated)"}</span>
+        <span className="tag-sim">{site.live ? `Live device, last report ${ago(site.lastSeen)}` : site.lastSeen && site.devices ? `Simulated dock, last report ${ago(site.lastSeen)}` : "Demo data (simulated)"}</span>
       </div>
 
       <section className={s.top}>
@@ -98,7 +98,7 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
         </div>
       </section>
 
-      {site.live && site.attachments && (
+      {site.attachments && site.attachments.length > 0 && (
         <section className={s.panel}>
           <div className={s.panelHead}>
             <h2>Hardware</h2>

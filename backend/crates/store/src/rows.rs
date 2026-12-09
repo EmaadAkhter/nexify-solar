@@ -35,6 +35,71 @@ pub struct ReadingRow {
     pub ly: Option<i32>,
 }
 
+/// Insert shape for readings: missing values are left unset instead of
+/// written as null, so a night of readings without PR does not leave
+/// thousands of tombstones behind.
+#[derive(Debug, Clone, SerializeRow)]
+pub struct ReadingWrite {
+    pub device_id: String,
+    pub day: NaiveDate,
+    pub ts: DateTime<Utc>,
+    pub v: U<f32>,
+    pub i: U<f32>,
+    pub p: U<f32>,
+    pub pe: U<f32>,
+    pub pr: U<f32>,
+    pub lo: U<f32>,
+    pub gc: U<f32>,
+    pub gt: U<f32>,
+    pub gs: U<f32>,
+    pub gcs: U<f32>,
+    pub el: U<f32>,
+    pub sr: U<f32>,
+    pub di: U<f32>,
+    pub tp: U<f32>,
+    pub ta: U<f32>,
+    pub vd: U<String>,
+    pub cf: U<i32>,
+    pub ac: U<String>,
+    pub rb: U<String>,
+    pub ly: U<i32>,
+}
+
+pub type U<T> = scylla::value::MaybeUnset<T>;
+fn u<T>(o: Option<T>) -> U<T> {
+    U::from_option(o)
+}
+
+impl From<ReadingRow> for ReadingWrite {
+    fn from(r: ReadingRow) -> Self {
+        Self {
+            device_id: r.device_id,
+            day: r.day,
+            ts: r.ts,
+            v: u(r.v),
+            i: u(r.i),
+            p: u(r.p),
+            pe: u(r.pe),
+            pr: u(r.pr),
+            lo: u(r.lo),
+            gc: u(r.gc),
+            gt: u(r.gt),
+            gs: u(r.gs),
+            gcs: u(r.gcs),
+            el: u(r.el),
+            sr: u(r.sr),
+            di: u(r.di),
+            tp: u(r.tp),
+            ta: u(r.ta),
+            vd: u(r.vd),
+            cf: u(r.cf),
+            ac: u(r.ac),
+            rb: u(r.rb),
+            ly: u(r.ly),
+        }
+    }
+}
+
 impl ReadingRow {
     pub fn from_domain(device_id: &str, r: &domain::Reading) -> Self {
         Self {
@@ -246,6 +311,7 @@ pub struct SiteRow {
     pub lon: Option<f64>,
     pub system_kw: Option<f64>,
     pub tariff_inr: Option<f64>,
+    pub demo: Option<bool>,
 }
 
 #[derive(Debug, Clone, SerializeRow, DeserializeRow)]

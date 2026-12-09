@@ -165,6 +165,7 @@ impl Store {
                     site.lon,
                     site.system_kw,
                     site.tariff_inr,
+                    site.demo,
                     Utc::now(),
                 ),
             )

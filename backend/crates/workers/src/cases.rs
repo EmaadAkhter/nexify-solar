@@ -56,6 +56,8 @@ pub enum Effect {
     Step {
         text: String,
         open_if_none: bool,
+        /// The open case of this cause gets the step (cleans → dust, repairs → wiring).
+        cause: Option<&'static str>,
         close: Option<&'static str>,
     },
     None,
@@ -84,6 +86,7 @@ pub fn effect(e: &DeviceEvent) -> Effect {
                 pct(d.get("pr"))
             ),
             open_if_none: true,
+            cause: Some("dust"),
             close: None,
         },
         "clean_done" => Effect::Step {
@@ -99,6 +102,7 @@ pub fn effect(e: &DeviceEvent) -> Effect {
                 }
             ),
             open_if_none: false,
+            cause: Some("dust"),
             close: None,
         },
         "recovery" => {
@@ -117,9 +121,20 @@ pub fn effect(e: &DeviceEvent) -> Effect {
                     )
                 },
                 open_if_none: false,
+                cause: Some("dust"),
                 close: Some(if ok { "resolved" } else { "revised" }),
             }
         }
+        "service" => Effect::Step {
+            text: format!(
+                "{} Output back to {}.",
+                s("note").trim_end_matches('.').to_owned() + ".",
+                pct(d.get("post_pr"))
+            ),
+            open_if_none: false,
+            cause: Some("wiring"),
+            close: Some("resolved"),
+        },
         "robot_fault" => Effect::Open {
             cause: "uncertain".into(),
             title: "Robot stopped".into(),
@@ -138,9 +153,20 @@ async fn handle(ctx: &Ctx, dev: &str, e: &DeviceEvent) -> Result<()> {
         return Ok(());
     };
     let cases = ctx.store.cases(&site_id, 30).await?;
-    let open = cases
+    let mine: Vec<_> = cases
         .into_iter()
-        .find(|c| c.device_id.as_deref() == Some(dev) && c.outcome.as_deref() == Some("open"));
+        .filter(|c| c.device_id.as_deref() == Some(dev) && c.outcome.as_deref() == Some("open"))
+        .collect();
+    let want = match &eff {
+        Effect::Step { cause, .. } => *cause,
+        Effect::Open { .. } => None,
+        Effect::None => None,
+    };
+    // Newest open case of the cause the step belongs to.
+    let open = match want {
+        Some(c) => mine.iter().find(|x| x.cause.as_deref() == Some(c)).cloned(),
+        None => mine.first().cloned(),
+    };
     let tms = e.t * 1000;
     let new_case = |cause: &str, title: &str, steps: Vec<Step>| store::CaseRow {
         site_id: site_id.clone(),
@@ -155,9 +181,9 @@ async fn handle(ctx: &Ctx, dev: &str, e: &DeviceEvent) -> Result<()> {
     match eff {
         Effect::Open { cause, title, step } => {
             // A repeat of the open case's cause is the same case, not a new one.
-            if open
-                .as_ref()
-                .is_some_and(|c| c.cause.as_deref() == Some(cause.as_str()))
+            if mine
+                .iter()
+                .any(|c| c.cause.as_deref() == Some(cause.as_str()))
             {
                 return Ok(());
             }
@@ -169,6 +195,7 @@ async fn handle(ctx: &Ctx, dev: &str, e: &DeviceEvent) -> Result<()> {
             text,
             open_if_none,
             close,
+            ..
         } => {
             let mut row = match open {
                 Some(c) => c,

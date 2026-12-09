@@ -1,12 +1,13 @@
 // Where the dashboard's data comes from. Server-only.
 //
-// * Demo sites: always present, simulated (lib/demo.ts), marked live: false.
+// * Rust API (NEXIFY_API_URL): every site, real and simulated, comes from it.
+// * Without it: demo sites simulated in lib/demo.ts, marked live: false.
 // * Live sites: from Supabase when SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are
 //   set. The browser never sees the key; pages and /api routes call this file.
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { demoDay, demoFleet, demoSite } from "./demo";
-import { apiConfigured, apiGet } from "./api";
+import { ApiError, apiConfigured, apiGet } from "./api";
 import { needsAttention } from "./verdicts";
 import type {
   Action, CaseFile, Cause, Reading, RiverBucket, RobotState, SiteDetail, SiteSummary,
@@ -229,9 +230,23 @@ async function apiDetail(id: string): Promise<SiteDetail | null> {
   return d as SiteDetail;
 }
 
-/** Live sites (Rust API, else Supabase), then the simulated demo fleet. */
+/**
+ * The fleet.
+ * * Rust API configured: everything comes from it, demo sites included (its
+ *   simulator streams them through the same pipeline as a real dock, so they
+ *   carry live: false). Signed-out visitors see only those demo sites.
+ * * Otherwise: Supabase live sites (signed in), then the in-browser demo fleet.
+ */
 export async function getFleet(opts: { live?: boolean } = {}): Promise<SiteSummary[]> {
-  const live = opts.live === false ? [] : await (apiConfigured() ? apiSummaries() : liveSummaries()).catch((e) => {
+  if (apiConfigured()) {
+    const all = await apiSummaries().catch((e) => {
+      console.error("[data] fleet unavailable:", e instanceof Error ? e.message : e);
+      return null;
+    });
+    if (all) return opts.live === false ? all.filter((x) => !x.live) : all;
+    return [];
+  }
+  const live = opts.live === false ? [] : await liveSummaries().catch((e) => {
     console.error("[data] live fleet unavailable:", e instanceof Error ? e.message : e);
     return [];
   });
@@ -239,11 +254,29 @@ export async function getFleet(opts: { live?: boolean } = {}): Promise<SiteSumma
 }
 
 export async function getSite(id: string, opts: { live?: boolean } = {}): Promise<SiteDetail | null> {
+  if (apiConfigured()) {
+    const d = await apiDetail(id).catch((e) => {
+      if (!(e instanceof ApiError && e.status === 404)) console.error("[data] site unavailable:", e instanceof Error ? e.message : e);
+      return null;
+    });
+    return d && (opts.live !== false || !d.live) ? d : null;
+  }
   const demo = demoSite(id, Date.now(), TARIFF);
   if (demo) return demo;
   if (opts.live === false) return null;
-  return (apiConfigured() ? apiDetail(id) : liveDetail(id)).catch((e) => {
+  return liveDetail(id).catch((e) => {
     console.error("[data] live site unavailable:", e instanceof Error ? e.message : e);
     return null;
   });
+}
+
+/** Where the fleet's numbers come from, for the page's tag. */
+export function fleetSource(sites: SiteSummary[]) {
+  const demo = sites.filter((x) => !x.live).length;
+  const live = sites.length - demo;
+  if (apiConfigured()) {
+    if (!sites.length) return "No sites yet, or the backend is unreachable";
+    return demo ? `${live} live device${live === 1 ? "" : "s"}, ${demo} simulated docks (streamed through the backend)` : "Live devices";
+  }
+  return liveConfigured() ? "Live devices first, then demo sites (simulated)" : "Demo data (simulated in the browser)";
 }

@@ -14,6 +14,8 @@
 pub mod bus;
 pub mod cases;
 pub mod rollup;
+pub mod sim;
+pub mod solar;
 pub mod writer;
 
 use std::sync::Arc;
@@ -27,6 +29,10 @@ pub struct Settings {
     pub sample_s: i64,
     /// How often the rollup worker flushes dirty buckets.
     pub flush_ms: u64,
+    /// Run simulated docks for the demo sites (SIMULATOR=on).
+    pub simulator: bool,
+    /// Org the demo sites belong to (CONSOLE_ORG).
+    pub sim_org: Option<String>,
 }
 
 impl Default for Settings {
@@ -35,6 +41,8 @@ impl Default for Settings {
             tz_offset_min: 330,
             sample_s: 10,
             flush_ms: 3000,
+            simulator: false,
+            sim_org: None,
         }
     }
 }
@@ -59,6 +67,9 @@ pub struct Ctx {
 pub fn spawn_all(ctx: Ctx) {
     spawn_supervised("writer", ctx.clone(), |c| Box::pin(writer::run(c)));
     spawn_supervised("rollup", ctx.clone(), |c| Box::pin(rollup::run(c)));
+    if ctx.settings.simulator {
+        spawn_supervised("simulator", ctx.clone(), |c| Box::pin(sim::run(c)));
+    }
     spawn_supervised("cases", ctx, |c| Box::pin(cases::run(c)));
 }
 

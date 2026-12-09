@@ -130,15 +130,40 @@ async fn update_state(ctx: &Ctx, dev: &str, r: &domain::Reading) -> Result<()> {
         return Ok(()); // an older hour was re-processed; keep the newer state
     }
     let (kwh, lost) = energy_today(ctx, dev, r.t).await?;
+    // At night (or before the first verdict) the dock has nothing new to say
+    // about the panel: keep the last daytime verdict and loss, so the fleet
+    // does not turn grey every evening.
+    let dark = matches!(r.vd, domain::Verdict::LowLight | domain::Verdict::Starting)
+        && prev.verdict.is_some()
+        && r.rb.as_deref().is_none_or(|x| x == "docked");
     let row = store::DeviceStateRow {
         device_id: dev.to_owned(),
         last_seen: Some(store::ts(r.t)),
-        verdict: Some(r.vd.as_str().to_owned()),
-        confidence: r.cf,
-        action: r.ac.clone(),
+        verdict: if dark {
+            prev.verdict.clone()
+        } else {
+            Some(r.vd.as_str().to_owned())
+        },
+        confidence: if dark { prev.confidence } else { r.cf },
+        // After a clean in the dusk window the result is known next morning.
+        action: if dark {
+            prev.action.clone().map(|a| {
+                if a == "cleaning" {
+                    "verifying".into()
+                } else {
+                    a
+                }
+            })
+        } else {
+            r.ac.clone()
+        },
         robot: r.rb.clone(),
-        pr: r.pr.map(f64::from),
-        loss_pct: r.lo.map(f64::from),
+        pr: if dark { prev.pr } else { r.pr.map(f64::from) },
+        loss_pct: if dark {
+            prev.loss_pct
+        } else {
+            r.lo.map(f64::from)
+        },
         p: r.p.map(f64::from),
         pe: r.pe.map(f64::from),
         kwh_today: Some(kwh),

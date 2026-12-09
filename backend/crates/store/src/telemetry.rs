@@ -11,7 +11,7 @@ const ROLLUP_COLS: &str =
 const STATE_COLS: &str = "device_id, last_seen, verdict, confidence, action, robot, pr, loss_pct, p, pe, kwh_today, kwh_lost_today, day, sensors";
 const DEVICE_COLS: &str =
     "device_id, kind, key_ver, org_id, site_id, name, fw, registered_at, claimed_at, revoked";
-const SITE_COLS: &str = "site_id, org_id, name, city, lat, lon, system_kw, tariff_inr";
+const SITE_COLS: &str = "site_id, org_id, name, city, lat, lon, system_kw, tariff_inr, demo";
 const CASE_COLS: &str = "site_id, case_id, device_id, opened, cause, title, outcome, steps";
 
 fn insert(table: &str, cols: &str) -> String {
@@ -81,11 +81,11 @@ impl Prepared {
             put_site: p(insert("sites", SITE_COLS)).await?,
             put_site_by_org: p(insert(
                 "sites_by_org",
-                "org_id, site_id, name, city, lat, lon, system_kw, tariff_inr, created_at",
+                "org_id, site_id, name, city, lat, lon, system_kw, tariff_inr, demo, created_at",
             ))
             .await?,
             get_site: p(format!("SELECT {SITE_COLS} FROM nexify.sites WHERE site_id = ?")).await?,
-            sites_by_org: p("SELECT site_id, org_id, name, city, lat, lon, system_kw, tariff_inr \
+            sites_by_org: p("SELECT site_id, org_id, name, city, lat, lon, system_kw, tariff_inr, demo \
                              FROM nexify.sites_by_org WHERE org_id = ?"
                 .into())
             .await?,
@@ -123,7 +123,7 @@ impl Store {
         self.s
             .execute_unpaged(
                 &self.q.insert_reading,
-                ReadingRow::from_domain(device_id, r),
+                ReadingWrite::from(ReadingRow::from_domain(device_id, r)),
             )
             .await?;
         Ok(())

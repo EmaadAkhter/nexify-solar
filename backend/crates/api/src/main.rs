@@ -4,7 +4,8 @@
 //!
 //! Environment: CASSANDRA_NODES, NATS_URL, BIND, DEVICE_MASTER_KEY,
 //! PROVISION_TOKEN, CONSOLE_TOKEN + CONSOLE_ORG (bootstrap token),
-//! CONSOLE_URL (for claim QR links), TZ_OFFSET_MIN, MIGRATIONS_DIR.
+//! CONSOLE_URL (for claim QR links), TZ_OFFSET_MIN, MIGRATIONS_DIR,
+//! SIMULATOR=on (simulated docks for the demo sites, in CONSOLE_ORG).
 
 mod error;
 mod routes;
@@ -24,7 +25,9 @@ async fn main() -> Result<()> {
 
     let env = |k: &str, d: &str| std::env::var(k).unwrap_or_else(|_| d.to_owned());
     let role = env("ROLE", "all");
-    let nodes: Vec<String> = env("SCYLLA_NODES", "127.0.0.1:9042")
+    let nodes: Vec<String> = std::env::var("CASSANDRA_NODES")
+        .or_else(|_| std::env::var("SCYLLA_NODES"))
+        .unwrap_or_else(|_| "127.0.0.1:9042".to_owned())
         .split(',')
         .map(str::to_owned)
         .collect();
@@ -34,6 +37,8 @@ async fn main() -> Result<()> {
             .parse()
             .context("TZ_OFFSET_MIN")?,
         sample_s: env("SAMPLE_S", "10").parse().context("SAMPLE_S")?,
+        simulator: matches!(env("SIMULATOR", "off").as_str(), "on" | "1" | "true"),
+        sim_org: std::env::var("CONSOLE_ORG").ok().filter(|s| !s.is_empty()),
         ..Default::default()
     });
 
