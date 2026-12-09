@@ -1,8 +1,8 @@
 //! Rollup: keeps the read-side tables the console needs fresh.
 //!
-//! For every hour that received new readings it re-reads that hour from
-//! Cassandra and rewrites its four 15-minute loss-river buckets, its sun-clock
-//! cell and the device's latest state. Recomputing from the raw rows (rather
+//! For every 15-minute bucket that received new readings it re-reads that
+//! bucket's raw readings and rewrites its loss-river row, then rebuilds the
+//! hour's sun-clock cell from its four buckets, and the device's latest state. Recomputing from the raw rows (rather
 //! than adding increments) makes it idempotent: redelivery or a restart can
 //! never double-count. Messages are acked only after their flush succeeds.
 
@@ -31,7 +31,7 @@ pub async fn run(ctx: Ctx) -> Result<()> {
                 let m = m.map_err(|e| anyhow::anyhow!(e))?;
                 if let Ok(w) = serde_json::from_slice::<Written>(&m.payload)
                     && w.kind == 'r' {
-                        dirty.entry(w.device_id).or_default().insert(hour(w.t));
+                        dirty.entry(w.device_id).or_default().insert(bucket(w.t));
                     }
                 pending.push(m);
                 if pending.len() >= 2000 { tick.reset_immediately(); }
@@ -59,49 +59,54 @@ pub async fn run(ctx: Ctx) -> Result<()> {
     Ok(())
 }
 
-pub async fn flush_device(ctx: &Ctx, dev: &str, hours: &BTreeSet<i64>) -> Result<()> {
+pub async fn flush_device(ctx: &Ctx, dev: &str, buckets: &BTreeSet<i64>) -> Result<()> {
     let mut latest: Option<domain::Reading> = None;
-    for &h in hours {
-        let rs = ctx.store.readings(dev, h, h + 3600).await?;
-        let mut buckets: BTreeMap<i64, Agg> = BTreeMap::new();
-        let mut hour_agg = Agg::default();
+    let mut hours = BTreeSet::new();
+    for &b in buckets {
+        let rs = ctx.store.readings(dev, b, b + BUCKET_S).await?;
+        let mut agg = Agg::default();
         for r in &rs {
-            buckets.entry(bucket(r.t)).or_default().add(r);
-            hour_agg.add(r);
+            agg.add(r);
         }
-        for (b, agg) in &buckets {
-            let m = agg.mean();
-            ctx.store
-                .upsert_rollup(&store::RollupRow {
-                    device_id: dev.to_owned(),
-                    day: domain::time::day(*b),
-                    bucket: store::ts(*b),
-                    n: agg.n,
-                    p: m.p,
-                    pe: m.pe,
-                    p_clear: m.p_clear,
-                    dust: m.dust,
-                    shade: m.shade,
-                    wiring: m.wiring,
-                    unexplained: m.unexplained,
-                })
-                .await?;
-        }
-        if hour_agg.loss_n > 0 {
-            ctx.store
-                .upsert_loss_hour(&store::LossHourRow {
-                    device_id: dev.to_owned(),
-                    month: domain::time::month(h),
-                    hour: store::ts(h),
-                    n: hour_agg.loss_n,
-                    loss_sum: hour_agg.loss_sum,
-                })
-                .await?;
-        }
+        let m = agg.mean();
+        ctx.store
+            .upsert_rollup(&store::RollupRow {
+                device_id: dev.to_owned(),
+                bucket: store::ts(b),
+                n: agg.n,
+                p: m.p,
+                pe: m.pe,
+                p_clear: m.p_clear,
+                dust: m.dust,
+                shade: m.shade,
+                wiring: m.wiring,
+                unexplained: m.unexplained,
+                loss_sum: agg.loss_sum,
+                loss_n: agg.loss_n,
+            })
+            .await?;
+        hours.insert(hour(b));
         if let Some(last) = rs.last()
             && latest.as_ref().is_none_or(|l| last.t > l.t)
         {
             latest = Some(last.clone());
+        }
+    }
+    // Sun clock: the hour's four buckets, added up.
+    for h in hours {
+        let rows = ctx.store.rollups(dev, h, h + 3600).await?;
+        let (n, sum) = rows
+            .iter()
+            .fold((0, 0.0), |(n, s), r| (n + r.loss_n, s + r.loss_sum));
+        if n > 0 {
+            ctx.store
+                .upsert_loss_hour(&store::LossHourRow {
+                    device_id: dev.to_owned(),
+                    hour: store::ts(h),
+                    n,
+                    loss_sum: sum,
+                })
+                .await?;
         }
     }
     if let Some(r) = latest {

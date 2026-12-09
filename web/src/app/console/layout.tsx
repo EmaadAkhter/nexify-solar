@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { AutoRefresh } from "@/components/console/AutoRefresh";
-import { apiConfigured } from "@/lib/api";
+import { apiConfigured, liveStreamOn } from "@/lib/api";
 import { gateEnabled, signedIn } from "@/lib/access";
 import s from "@/components/console/console.module.css";
 
@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Console" };
 
 export default async function ConsoleLayout({ children }: { children: React.ReactNode }) {
   const inside = await signedIn();
-  const live = apiConfigured() && inside;
+  const live = liveStreamOn() && inside;
   return (
     <div className={`console ${s.shell}`}>
       <header className={s.bar}>
@@ -19,7 +19,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
           <Link href="/how-it-works">How it decides</Link>
         </nav>
         <div className={s.barRight}>
-          <AutoRefresh live={live} />
+          <AutoRefresh live={live} seconds={live ? 20 : 30} />
           {apiConfigured() && (inside ? <Link href="/console/add" className={s.addBtn}>Add device</Link>
             : gateEnabled() && <Link href="/console/login">Sign in</Link>)}
         </div>

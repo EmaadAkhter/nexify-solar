@@ -1,17 +1,15 @@
-//! Row structs, one per table shape. Column names match the CQL schema.
+//! Row structs, one per table shape. Column names match `migrations/001_init.sql`.
 
 use chrono::{DateTime, NaiveDate, Utc};
-use scylla::{DeserializeRow, SerializeRow};
 use serde::Serialize;
+use sqlx::FromRow;
 
 pub fn ts(t: i64) -> DateTime<Utc> {
     DateTime::from_timestamp(t, 0).unwrap_or_default()
 }
 
-#[derive(Debug, Clone, SerializeRow, DeserializeRow)]
+#[derive(Debug, Clone, FromRow)]
 pub struct ReadingRow {
-    pub device_id: String,
-    pub day: NaiveDate,
     pub ts: DateTime<Utc>,
     pub v: Option<f32>,
     pub i: Option<f32>,
@@ -35,99 +33,7 @@ pub struct ReadingRow {
     pub ly: Option<i32>,
 }
 
-/// Insert shape for readings: missing values are left unset instead of
-/// written as null, so a night of readings without PR does not leave
-/// thousands of tombstones behind.
-#[derive(Debug, Clone, SerializeRow)]
-pub struct ReadingWrite {
-    pub device_id: String,
-    pub day: NaiveDate,
-    pub ts: DateTime<Utc>,
-    pub v: U<f32>,
-    pub i: U<f32>,
-    pub p: U<f32>,
-    pub pe: U<f32>,
-    pub pr: U<f32>,
-    pub lo: U<f32>,
-    pub gc: U<f32>,
-    pub gt: U<f32>,
-    pub gs: U<f32>,
-    pub gcs: U<f32>,
-    pub el: U<f32>,
-    pub sr: U<f32>,
-    pub di: U<f32>,
-    pub tp: U<f32>,
-    pub ta: U<f32>,
-    pub vd: U<String>,
-    pub cf: U<i32>,
-    pub ac: U<String>,
-    pub rb: U<String>,
-    pub ly: U<i32>,
-}
-
-pub type U<T> = scylla::value::MaybeUnset<T>;
-fn u<T>(o: Option<T>) -> U<T> {
-    U::from_option(o)
-}
-
-impl From<ReadingRow> for ReadingWrite {
-    fn from(r: ReadingRow) -> Self {
-        Self {
-            device_id: r.device_id,
-            day: r.day,
-            ts: r.ts,
-            v: u(r.v),
-            i: u(r.i),
-            p: u(r.p),
-            pe: u(r.pe),
-            pr: u(r.pr),
-            lo: u(r.lo),
-            gc: u(r.gc),
-            gt: u(r.gt),
-            gs: u(r.gs),
-            gcs: u(r.gcs),
-            el: u(r.el),
-            sr: u(r.sr),
-            di: u(r.di),
-            tp: u(r.tp),
-            ta: u(r.ta),
-            vd: u(r.vd),
-            cf: u(r.cf),
-            ac: u(r.ac),
-            rb: u(r.rb),
-            ly: u(r.ly),
-        }
-    }
-}
-
 impl ReadingRow {
-    pub fn from_domain(device_id: &str, r: &domain::Reading) -> Self {
-        Self {
-            device_id: device_id.to_owned(),
-            day: domain::time::day(r.t),
-            ts: ts(r.t),
-            v: r.v,
-            i: r.i,
-            p: r.p,
-            pe: r.pe,
-            pr: r.pr,
-            lo: r.lo,
-            gc: r.gc,
-            gt: r.gt,
-            gs: r.gs,
-            gcs: r.gcs,
-            el: r.el,
-            sr: r.sr,
-            di: r.di,
-            tp: r.tp,
-            ta: r.ta,
-            vd: Some(r.vd.as_str().to_owned()),
-            cf: r.cf,
-            ac: r.ac.clone(),
-            rb: r.rb.clone(),
-            ly: r.ly,
-        }
-    }
     pub fn into_domain(self) -> domain::Reading {
         domain::Reading {
             t: self.ts.timestamp(),
@@ -155,10 +61,8 @@ impl ReadingRow {
     }
 }
 
-#[derive(Debug, Clone, SerializeRow, DeserializeRow)]
+#[derive(Debug, Clone, FromRow)]
 pub struct SweepRow {
-    pub device_id: String,
-    pub month: String,
     pub ts: DateTime<Utc>,
     pub g: Option<f32>,
     pub tc: Option<f32>,
@@ -177,27 +81,6 @@ pub struct SweepRow {
 }
 
 impl SweepRow {
-    pub fn from_domain(device_id: &str, s: &domain::Sweep) -> Self {
-        Self {
-            device_id: device_id.to_owned(),
-            month: domain::time::month(s.t),
-            ts: ts(s.t),
-            g: s.g,
-            tc: s.tc,
-            voc: s.voc,
-            isc: s.isc,
-            pmax: s.pmax,
-            vmp: s.vmp,
-            imp: s.imp,
-            ff: s.ff,
-            rs: s.rs,
-            humps: s.humps,
-            pexp: s.pexp,
-            ms: s.ms,
-            v: Some(s.v.clone()),
-            i: Some(s.i.clone()),
-        }
-    }
     pub fn into_domain(self) -> domain::Sweep {
         domain::Sweep {
             t: self.ts.timestamp(),
@@ -219,7 +102,7 @@ impl SweepRow {
     }
 }
 
-#[derive(Debug, Clone, Serialize, DeserializeRow)]
+#[derive(Debug, Clone, Serialize, FromRow)]
 pub struct EventRow {
     pub ts: DateTime<Utc>,
     #[serde(rename = "type")]
@@ -227,10 +110,9 @@ pub struct EventRow {
     pub data: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, SerializeRow, DeserializeRow)]
+#[derive(Debug, Clone, Default, Serialize, FromRow)]
 pub struct RollupRow {
     pub device_id: String,
-    pub day: NaiveDate,
     pub bucket: DateTime<Utc>,
     pub n: i32,
     pub p: f64,
@@ -240,18 +122,20 @@ pub struct RollupRow {
     pub shade: f64,
     pub wiring: f64,
     pub unexplained: f64,
+    /// Sum and count of loss % over readings with a PR (for the sun clock).
+    pub loss_sum: f64,
+    pub loss_n: i32,
 }
 
-#[derive(Debug, Clone, Serialize, SerializeRow, DeserializeRow)]
+#[derive(Debug, Clone, Serialize, FromRow)]
 pub struct LossHourRow {
     pub device_id: String,
-    pub month: String,
     pub hour: DateTime<Utc>,
     pub n: i32,
     pub loss_sum: f64,
 }
 
-#[derive(Debug, Clone, Default, Serialize, SerializeRow, DeserializeRow)]
+#[derive(Debug, Clone, Default, Serialize, FromRow)]
 pub struct DeviceStateRow {
     pub device_id: String,
     pub last_seen: Option<DateTime<Utc>>,
@@ -269,7 +153,7 @@ pub struct DeviceStateRow {
     pub sensors: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, SerializeRow, DeserializeRow)]
+#[derive(Debug, Clone, Serialize, FromRow)]
 pub struct AttachmentRow {
     pub dock_id: String,
     pub slot: String,
@@ -280,7 +164,7 @@ pub struct AttachmentRow {
     pub last_seen: Option<DateTime<Utc>>,
 }
 
-#[derive(Debug, Clone, Serialize, SerializeRow, DeserializeRow)]
+#[derive(Debug, Clone, Serialize, FromRow)]
 pub struct DeviceRow {
     pub device_id: String,
     pub kind: Option<String>,
@@ -294,14 +178,14 @@ pub struct DeviceRow {
     pub revoked: Option<bool>,
 }
 
-#[derive(Debug, Clone, Serialize, DeserializeRow)]
+#[derive(Debug, Clone, Serialize, FromRow)]
 pub struct SiteDeviceRow {
     pub device_id: String,
     pub kind: Option<String>,
     pub name: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, SerializeRow, DeserializeRow)]
+#[derive(Debug, Clone, Serialize, FromRow)]
 pub struct SiteRow {
     pub site_id: String,
     pub org_id: Option<String>,
@@ -314,10 +198,10 @@ pub struct SiteRow {
     pub demo: Option<bool>,
 }
 
-#[derive(Debug, Clone, DeserializeRow)]
+#[derive(Debug, Clone, FromRow)]
 pub struct CaseRow {
     pub site_id: String,
-    pub case_id: scylla::value::CqlTimeuuid,
+    pub case_id: uuid::Uuid,
     pub device_id: Option<String>,
     pub opened: Option<DateTime<Utc>>,
     pub cause: Option<String>,
@@ -330,11 +214,10 @@ pub struct CaseRow {
     pub notes: Option<Vec<String>>,
 }
 
-#[derive(Debug, Clone, Serialize, DeserializeRow)]
+#[derive(Debug, Clone, Serialize, FromRow)]
 pub struct CommandRow {
     pub device_id: String,
-    #[serde(serialize_with = "ser_uuid")]
-    pub cmd_id: scylla::value::CqlTimeuuid,
+    pub cmd_id: uuid::Uuid,
     pub kind: Option<String>,
     pub status: Option<String>,
     pub created_at: Option<DateTime<Utc>>,
@@ -342,8 +225,4 @@ pub struct CommandRow {
     pub sent_at: Option<DateTime<Utc>>,
     pub done_at: Option<DateTime<Utc>>,
     pub result: Option<String>,
-}
-
-fn ser_uuid<S: serde::Serializer>(u: &scylla::value::CqlTimeuuid, s: S) -> Result<S::Ok, S::Error> {
-    s.serialize_str(&uuid::Uuid::from(*u).to_string())
 }

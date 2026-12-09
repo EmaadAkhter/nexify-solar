@@ -19,7 +19,7 @@ chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v1", "v4", "serde", "std", "rng"] }
 futures = "0.3"
 async-nats = "0.53"
-scylla = { version = "1", features = ["chrono-04"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "chrono", "uuid", "macros"] }
 axum = { version = "0.8", features = ["macros"] }
 tower-http = { version = "0.7", features = ["cors", "trace"] }
 hmac = "0.12"

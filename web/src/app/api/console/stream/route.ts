@@ -1,12 +1,14 @@
 // Live device updates for the browser: proxies the backend's SSE stream so
 // the org token stays on the server.
-import { apiConfigured, apiStream } from "@/lib/api";
+import { liveStreamOn, apiStream } from "@/lib/api";
 import { signedIn } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
+// Vercel ends a function at its max duration; the browser then reconnects.
+export const maxDuration = 300;
 
 export async function GET(req: Request) {
-  if (!(await signedIn()) || !apiConfigured()) return new Response("live stream unavailable", { status: 204 });
+  if (!(await signedIn()) || !liveStreamOn()) return new Response("live stream unavailable", { status: 204 });
   const ctrl = new AbortController();
   req.signal.addEventListener("abort", () => ctrl.abort());
   try {

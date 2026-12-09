@@ -931,7 +931,7 @@ pub async fn run(ctx: Ctx) -> Result<()> {
                         items.push(Item::Event(DeviceEvent {
                             t: now,
                             kind: "command".into(),
-                            data: json!({ "id": uuid::Uuid::from(c.cmd_id).to_string(), "kind": c.kind, "status": status, "result": result }),
+                            data: json!({ "id": c.cmd_id.to_string(), "kind": c.kind, "status": status, "result": result }),
                         }));
                     }
                 }

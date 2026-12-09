@@ -2,10 +2,11 @@
 //!
 //!   ROLE=all (default) | api | workers
 //!
-//! Environment: CASSANDRA_NODES, NATS_URL, BIND, DEVICE_MASTER_KEY,
+//! Environment: DATABASE_URL (CockroachDB / Postgres), NATS_URL, BIND, DEVICE_MASTER_KEY,
 //! PROVISION_TOKEN, CONSOLE_TOKEN + CONSOLE_ORG (bootstrap token),
 //! CONSOLE_URL (for claim QR links), TZ_OFFSET_MIN, MIGRATIONS_DIR,
-//! SIMULATOR=on (simulated docks for the demo sites, in CONSOLE_ORG).
+//! SIMULATOR=on (simulated docks for the demo sites, in CONSOLE_ORG), SAMPLE_S (simulator
+//! sample period), ROLLUP_FLUSH_MS (how often rollups are written).
 
 mod error;
 mod routes;
@@ -25,26 +26,27 @@ async fn main() -> Result<()> {
 
     let env = |k: &str, d: &str| std::env::var(k).unwrap_or_else(|_| d.to_owned());
     let role = env("ROLE", "all");
-    let nodes: Vec<String> = std::env::var("CASSANDRA_NODES")
-        .or_else(|_| std::env::var("SCYLLA_NODES"))
-        .unwrap_or_else(|_| "127.0.0.1:9042".to_owned())
-        .split(',')
-        .map(str::to_owned)
-        .collect();
+    let db_url = env(
+        "DATABASE_URL",
+        "postgresql://root@127.0.0.1:26257/nexify?sslmode=disable",
+    );
     let migrations = std::env::var("MIGRATIONS_DIR").ok();
     let settings = Arc::new(workers::Settings {
         tz_offset_min: env("TZ_OFFSET_MIN", "330")
             .parse()
             .context("TZ_OFFSET_MIN")?,
         sample_s: env("SAMPLE_S", "10").parse().context("SAMPLE_S")?,
+        flush_ms: env("ROLLUP_FLUSH_MS", "3000")
+            .parse()
+            .context("ROLLUP_FLUSH_MS")?,
         simulator: matches!(env("SIMULATOR", "off").as_str(), "on" | "1" | "true"),
         sim_org: std::env::var("CONSOLE_ORG").ok().filter(|s| !s.is_empty()),
         ..Default::default()
     });
 
-    let store = store::Store::connect(&nodes, migrations.as_deref()).await?;
+    let store = store::Store::connect(&db_url, migrations.as_deref()).await?;
     let bus = workers::bus::Bus::connect(&env("NATS_URL", "nats://127.0.0.1:4222")).await?;
-    tracing::info!("connected to Cassandra and NATS");
+    tracing::info!("connected to the database and NATS");
 
     let ctx = workers::Ctx {
         store: store.clone(),

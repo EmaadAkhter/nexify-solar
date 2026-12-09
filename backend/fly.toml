@@ -1,0 +1,39 @@
+# Fly.io app for the Nexify backend (API + workers + simulator + NATS).
+# First time:  fly launch --no-deploy --copy-config   then see README "Deploy".
+app = "nexify-api"            # must be unique on Fly: change it if taken
+primary_region = "bom"        # Mumbai, closest to the docks
+
+[build]
+  dockerfile = "Dockerfile.fly"
+
+[env]
+  TZ_OFFSET_MIN = "330"
+  CONSOLE_ORG = "nexify-demo"
+  SIMULATOR = "on"
+  SAMPLE_S = "30"             # simulated docks sample every 30 s (saves DB request units)
+  ROLLUP_FLUSH_MS = "15000"   # write rollups every 15 s instead of 3 s
+  DB_POOL = "5"
+
+[[mounts]]
+  source = "nexify_data"      # NATS JetStream files
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # The workers and simulator must keep running, so never stop the machine.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "30s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/v1/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

@@ -112,15 +112,12 @@ pub async fn patch_device(
     Json(e): Json<DeviceEdit>,
 ) -> ApiResult<Json<Value>> {
     let org = app.auth_console(&h).await?;
-    let dev = own_device(&app, &org, &id).await?;
+    own_device(&app, &org, &id).await?;
     let name = e.name.trim();
     if name.is_empty() || name.chars().count() > 60 {
         return Err(ApiError::bad("Device name must be 1–60 characters."));
     }
-    let site = dev.site_id.clone().unwrap_or_default();
-    app.store()
-        .rename_device(&id, &site, dev.kind.as_deref(), name)
-        .await?;
+    app.store().rename_device(&id, name).await?;
     app.forget_device(&id).await;
     Ok(Json(json!({ "ok": true })))
 }
@@ -147,9 +144,8 @@ pub async fn delete_device(
     ))
 }
 
-fn case_id(s: &str) -> ApiResult<scylla::value::CqlTimeuuid> {
-    let u = uuid::Uuid::parse_str(s).map_err(|_| ApiError::bad("Bad case id."))?;
-    Ok(scylla::value::CqlTimeuuid::from(u))
+fn case_id(s: &str) -> ApiResult<uuid::Uuid> {
+    uuid::Uuid::parse_str(s).map_err(|_| ApiError::bad("Bad case id."))
 }
 
 #[derive(Deserialize, Default)]
@@ -222,7 +218,7 @@ pub struct NewCommand {
 
 fn command_view(c: &store::CommandRow) -> Value {
     json!({
-        "id": uuid::Uuid::from(c.cmd_id).to_string(),
+        "id": c.cmd_id.to_string(),
         "kind": c.kind,
         "status": c.status,
         "by": c.created_by,

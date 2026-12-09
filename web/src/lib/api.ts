@@ -6,6 +6,11 @@ export function apiConfigured() {
   return Boolean(process.env.NEXIFY_API_URL && process.env.NEXIFY_API_TOKEN);
 }
 
+/** LIVE_STREAM=off: poll instead of holding a stream open (keeps Vercel Hobby inside its free function hours). */
+export function liveStreamOn() {
+  return apiConfigured() && process.env.LIVE_STREAM !== "off";
+}
+
 function base() {
   return (process.env.NEXIFY_API_URL ?? "").replace(/\/+$/, "");
 }

@@ -1,0 +1,24 @@
+# Fly.io image: the Nexify API plus a NATS server in one machine.
+# Build context: backend/.   fly deploy (uses fly.toml in this folder)
+FROM rust:1-slim-bookworm AS build
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates/domain/Cargo.toml crates/domain/
+COPY crates/store/Cargo.toml crates/store/
+COPY crates/workers/Cargo.toml crates/workers/
+COPY crates/api/Cargo.toml crates/api/
+RUN for c in domain store workers; do mkdir -p crates/$c/src && echo "" > crates/$c/src/lib.rs; done \
+ && mkdir -p crates/api/src && echo "fn main() {}" > crates/api/src/main.rs \
+ && cargo build --release -p api && rm -rf crates/*/src
+COPY crates crates
+RUN touch crates/*/src/*.rs && cargo build --release -p api
+
+# The database driver carries its own TLS root certificates, so no apt packages are needed.
+FROM debian:bookworm-slim
+COPY --from=nats:2.11 /nats-server /usr/local/bin/nats-server
+COPY --from=build /src/target/release/api /usr/local/bin/nexify-api
+COPY migrations /migrations
+COPY deploy/fly-start.sh /usr/local/bin/fly-start
+ENV MIGRATIONS_DIR=/migrations BIND=0.0.0.0:8080 NATS_URL=nats://127.0.0.1:4222 RUST_LOG=info,sqlx=warn
+EXPOSE 8080
+CMD ["/usr/local/bin/fly-start"]

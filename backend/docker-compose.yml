@@ -1,17 +1,15 @@
-# Backend in one file: Apache Cassandra 5.0 (single node), NATS JetStream, Nexify API.
+# Backend in one file: CockroachDB (single node, local only), NATS JetStream, Nexify API.
 #   docker compose up -d        then   curl localhost:8080/v1/health
+# In production the database is CockroachDB Cloud and the API runs on Fly.io (see README).
 services:
-  cassandra:
-    image: cassandra:5.0
-    environment:
-      MAX_HEAP_SIZE: 1G          # give the container 2-4 GB of RAM
-      HEAP_NEWSIZE: 200M
-      CASSANDRA_CLUSTER_NAME: nexify
-    ports: ["9042:9042"]
-    volumes: [cassandra:/var/lib/cassandra]
+  cockroach:
+    image: cockroachdb/cockroach:latest-v25.4
+    command: ["start-single-node", "--insecure"]
+    ports: ["26257:26257", "8081:8080"]   # SQL, and the DB admin UI on :8081
+    volumes: [cockroach:/cockroach/cockroach-data]
     healthcheck:
-      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces' || exit 1"]
-      interval: 10s
+      test: ["CMD-SHELL", "cockroach sql --insecure -e 'create database if not exists nexify'"]
+      interval: 5s
       retries: 30
 
   nats:
@@ -23,7 +21,7 @@ services:
   api:
     build: .
     environment:
-      CASSANDRA_NODES: cassandra:9042
+      DATABASE_URL: postgresql://root@cockroach:26257/nexify?sslmode=disable
       NATS_URL: nats://nats:4222
       BIND: 0.0.0.0:8080
       RUST_LOG: info,nexify=debug
@@ -41,9 +39,9 @@ services:
       SIMULATOR: "on"
     ports: ["8080:8080"]
     depends_on:
-      cassandra: { condition: service_healthy }
+      cockroach: { condition: service_healthy }
       nats: { condition: service_started }
 
 volumes:
-  cassandra:
+  cockroach:
   nats:

@@ -1,0 +1,84 @@
+# Deploying Nexify
+
+Three services, all with a free tier:
+
+| Part | Where | Free amount (Dec 2026) |
+|---|---|---|
+| Database | CockroachDB Cloud, **Basic** plan | 50M request units + 10 GiB storage a month |
+| API, workers, simulator, NATS | Fly.io, one machine + 1 GB volume | Free plan: $5 of usage a month. This app needs about $4 |
+| Website and console | Vercel, **Hobby** plan | free for non-commercial use |
+
+Do the steps in this order: the database URL goes into Fly, and the Fly URL goes into Vercel.
+
+## 1. Database: CockroachDB Cloud
+
+1. Sign up at <https://cockroachlabs.cloud/signup>.
+2. **Create cluster** → plan **Basic** → cloud **AWS** → region **Mumbai (ap-south-1)** if offered, otherwise Singapore.
+3. Under **Resource limits**, keep the free amounts (don't pick "unlimited"). At the limit the
+   cluster pauses until the next month instead of billing you. You get emails at 50 %, 75 % and 100 %.
+4. **Connect** → create a SQL user and save its password. Choose **General connection string**.
+   It looks like:
+   ```
+   postgresql://USER:PASSWORD@xxx.cockroachlabs.cloud:26257/defaultdb?sslmode=verify-full
+   ```
+   That's your `DATABASE_URL`. The tables are created by the API on its first start.
+
+## 2. Backend: Fly.io
+
+1. Sign up at <https://fly.io/app/sign-up> and install the CLI: `curl -L https://fly.io/install.sh | sh`, then `fly auth login`.
+2. From `backend/`:
+   ```
+   cd backend
+   fly launch --no-deploy --copy-config      # keeps fly.toml; pick a unique app name if asked
+   fly volumes create nexify_data --size 1 --region bom
+   fly secrets set \
+     DATABASE_URL='postgresql://USER:PASSWORD@xxx.cockroachlabs.cloud:26257/defaultdb?sslmode=verify-full' \
+     DEVICE_MASTER_KEY=$(openssl rand -hex 32) \
+     CONSOLE_TOKEN=$(openssl rand -hex 24) \
+     PROVISION_TOKEN=$(openssl rand -hex 24) \
+     CONSOLE_URL=https://YOUR-SITE.vercel.app
+   fly deploy
+   ```
+   Write down `CONSOLE_TOKEN` and `PROVISION_TOKEN` before the terminal scrolls away
+   (`fly secrets list` shows only their names). **Never change `DEVICE_MASTER_KEY`** after
+   docks are provisioned: every device key is derived from it.
+3. Check: `curl https://YOUR-APP.fly.dev/v1/health` → `{"ok":true,"db":true,"nats":true,...}`.
+   On the first start the simulator writes 14 days of history for the ten demo sites; that takes a few minutes.
+
+What's in `fly.toml`: one `shared-cpu-1x` machine with 512 MB, never stopped (the workers and
+simulator run all the time), region `bom` (Mumbai). The simulator samples every 30 s and rollups are
+written every 15 s, to stay well inside the database's free request units. To turn the demo docks
+off, set `SIMULATOR = "off"` in `fly.toml` and `fly deploy`.
+
+## 3. Website: Vercel
+
+1. Sign up at <https://vercel.com/signup> with GitHub and **Add New → Project** → import `nexify-solar`.
+2. **Root Directory:** `web`. Framework: Next.js (detected).
+3. Environment variables:
+
+   | Name | Value |
+   |---|---|
+   | `NEXIFY_API_URL` | `https://YOUR-APP.fly.dev` |
+   | `NEXIFY_API_TOKEN` | the `CONSOLE_TOKEN` from step 2 |
+   | `CONSOLE_PASSWORD` | a password for the console |
+   | `LIVE_STREAM` | `off` (the console refreshes every 30 s; a live stream held open uses up Hobby's free function hours) |
+
+4. **Deploy**. If the Vercel URL differs from what you put in `CONSOLE_URL`, run
+   `fly secrets set CONSOLE_URL=https://the-real-url.vercel.app` (Fly restarts the app).
+
+## 4. Docks
+
+Provision each dock against the hosted API, then set its URL:
+
+```
+python3 backend/scripts/provision.py --api https://YOUR-APP.fly.dev --token PROVISION_TOKEN --port /dev/ttyUSB0
+```
+
+On the dock's serial console: `pair url https://YOUR-APP.fly.dev` (or set `CLOUD_API_URL` in
+`firmware/dock/include/secrets.h` before flashing).
+
+## Updating
+
+- Backend: `cd backend && fly deploy`. Migrations run on start and are safe to repeat.
+- Website: push to `main`; Vercel deploys it.
+- Logs: `fly logs`, and Vercel → Project → Logs.

@@ -1,15 +1,16 @@
 # Backend: Rust API and event workers
 
 One binary (`crates/api`) serves HTTP and runs three event workers. Devices write to NATS
-JetStream through the API; workers turn that stream into query-shaped Cassandra tables.
+JetStream through the API; workers turn that stream into tables in CockroachDB (Postgres wire
+protocol, so any Postgres works for development too).
 
 ```
 crates/domain    wire format (same JSON keys as the firmware), NATS subjects, HMAC auth,
                  claim codes, loss attribution. No I/O, unit-tested.
-crates/store     Cassandra: one prepared statement per query, idempotent upserts.
+crates/store     CockroachDB via sqlx: idempotent UPSERTs, row-level TTL on time series.
 crates/workers   writer, rollup, cases: durable JetStream consumers.
 crates/api       axum HTTP API, auth, SSE. Starts the workers too (ROLE=all).
-migrations/      CQL, applied on every start (IF NOT EXISTS).
+migrations/      SQL, applied on every start (IF NOT EXISTS).
 scripts/         provision.py (flash-time), sim_dock.py (end-to-end test).
 ```
 
@@ -17,7 +18,7 @@ scripts/         provision.py (flash-time), sim_dock.py (end-to-end test).
 
 ```
 cd backend
-docker compose up -d          # Cassandra, NATS, API on :8080 (first start takes ~1 min)
+docker compose up -d          # CockroachDB, NATS, API on :8080
 curl localhost:8080/v1/health
 python3 scripts/sim_dock.py --provision-token change-me-provision-token --console-token change-me-console-token
 ```
@@ -26,14 +27,20 @@ python3 scripts/sim_dock.py --provision-token change-me-provision-token --consol
 hours of signed readings plus a dust case, checks that a replayed batch is dropped and a bad
 signature is refused. Then `curl -H "authorization: Bearer change-me-console-token" localhost:8080/v1/sites`.
 
-For development without Docker for the API: start `scylla` and `nats` from the compose file, then
+For development without Docker for the API: start `cockroach` and `nats` from the compose file, then
 `DEVICE_MASTER_KEY=... PROVISION_TOKEN=... CONSOLE_TOKEN=... CONSOLE_ORG=nexify-demo MIGRATIONS_DIR=migrations cargo run -p api`.
+
+## Deploy
+
+CockroachDB Cloud + Fly.io (`fly.toml`, `Dockerfile.fly`: the API and a NATS server on one
+machine) + Vercel for the website. Step by step: [../DEPLOY.md](../DEPLOY.md).
 
 ## Settings
 
 | Variable | Meaning |
 |---|---|
-| `CASSANDRA_NODES` | `host:9042[,host:9042]` |
+| `DATABASE_URL` | `postgresql://user:pass@host:26257/db?sslmode=verify-full` (local default: `postgresql://root@127.0.0.1:26257/nexify?sslmode=disable`) |
+| `DB_POOL` | database connections, default 10 |
 | `NATS_URL` | `nats://host:4222` (JetStream enabled) |
 | `BIND` | listen address, default `0.0.0.0:8080` |
 | `DEVICE_MASTER_KEY` | every device key is derived from it. Long, random, never changes. **Required** |
@@ -43,16 +50,17 @@ For development without Docker for the API: start `scylla` and `nats` from the c
 | `TZ_OFFSET_MIN` | site-local offset for "today" (India: 330) |
 | `ROLE` | `all` (default), `api` or `workers`, to scale them apart |
 | `SIMULATOR` | `on`: ten simulated docks stream the demo sites into `CONSOLE_ORG` (see below). `off` (default) also hides them |
-| `SAMPLE_S` | seconds between dock readings, default 10 |
+| `SAMPLE_S` | seconds between simulated dock readings, default 10 (30 on Fly) |
+| `ROLLUP_FLUSH_MS` | how often rollups are written, default 3000 (15000 on Fly) |
 
 ## How data flows
 
 1. `POST /v1/ingest` checks `x-sig = HMAC-SHA256(key, "<x-ts>.<body>")` (5-minute window; v1
    `x-device-key` still accepted), splits the batch and publishes each item to
    `telemetry.{reading,sweep,event}.<device>` with a `Nats-Msg-Id`, so a re-sent batch is
-   dropped by JetStream. The request never waits on Cassandra.
-2. **writer** stores raw rows (`readings_by_device_day`, `sweeps_by_device_month`,
-   `events_by_device_month`, `attachments_by_dock` from `inventory` events) and publishes
+   dropped by JetStream. The request never waits on the database.
+2. **writer** stores raw rows (`readings`, `sweeps`, `events`, and `attachments` from
+   `inventory` events) and publishes
    `nexify.written.<device>`.
 3. **rollup** batches those for a few seconds, re-reads each touched hour and rewrites its
    15-minute loss-river buckets, sun-clock cell and the device's latest state, then pushes
@@ -65,7 +73,7 @@ For development without Docker for the API: start `scylla` and `nats` from the c
 5. **simulator** (only with `SIMULATOR=on`) is ten virtual docks, `sim-<site>`, registered
    and claimed like real ones. Every 10 s it puts what each would upload on the same
    JetStream subjects `/v1/ingest` uses, so every number in the console, demo sites included,
-   comes from Cassandra. It models soiling at 0.37 %/day, robot cleans at dusk past 5 %, a
+   comes from the database. It models soiling at 0.37 %/day, robot cleans at dusk past 5 %, a
    staff-washed site, a wiring fault a technician fixes, afternoon shade, cloud and a site
    whose sunlight sources disagree. It backfills 14 days on first start and resumes from the
    device state after a restart. It also obeys Clean now / Stop.
@@ -86,7 +94,7 @@ Claiming uses a lightweight transaction (Paxos), so two people typing the same c
 
 | Method and path | Who | What |
 |---|---|---|
-| `GET /v1/health` | anyone | Cassandra and NATS reachable |
+| `GET /v1/health` | anyone | database and NATS reachable |
 | `POST /v1/provision` | bench, `PROVISION_TOKEN` | register a device, returns its key once |
 | `POST /v1/ingest` | device, signed | upload batch |
 | `POST /v1/device/claim-code` | device, signed | 8-character code for the console, 15 min |
@@ -111,14 +119,15 @@ Claiming uses a lightweight transaction (Paxos), so two people typing the same c
 bench:   provision.py ──POST /v1/provision──▶ key ──serial──▶ dock NVS   (key never sent again)
 on site: box ⇄ dock     X25519 over ESP-NOW, 4-digit check code, encrypted link from then on
          box "Add to web" ▶ dock ──signed POST /v1/device/claim-code──▶ code + QR on the box
-console: /console/add?code=… ──POST /v1/claim──▶ device bound to org + site (LWT: one winner)
+console: /console/add?code=… ──POST /v1/claim──▶ device bound to org + site (conditional UPDATE: one winner)
 ```
 
 ## Tests
 
 ```
 cargo test                                          # unit tests (domain, store, workers)
-NEXIFY_TEST_CASSANDRA=127.0.0.1:9042 cargo test -p store --test live   # against a real Cassandra
+NEXIFY_TEST_DATABASE_URL=postgresql://root@127.0.0.1:26257/nexify?sslmode=disable \
+  cargo test -p store --test live                   # against a real CockroachDB
 python3 scripts/sim_dock.py                         # whole pipeline against a running stack:
                                                     # pairing, ingest, edits, Clean now, notes, removal
 ```

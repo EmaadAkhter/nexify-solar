@@ -130,6 +130,6 @@ async fn record_command(ctx: &Ctx, dock: &str, e: &domain::DeviceEvent) -> Resul
     };
     let result: String = s("result").chars().take(200).collect();
     ctx.store
-        .command_done(dock, scylla::value::CqlTimeuuid::from(id), status, &result)
+        .command_done(dock, id, status, &result)
         .await
 }

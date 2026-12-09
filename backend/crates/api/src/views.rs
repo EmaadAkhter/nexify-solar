@@ -339,6 +339,6 @@ impl From<store::CaseRow> for CaseView {
     }
 }
 
-fn uuid_str(u: scylla::value::CqlTimeuuid) -> String {
-    uuid::Uuid::from(u).to_string()
+fn uuid_str(u: uuid::Uuid) -> String {
+    u.to_string()
 }

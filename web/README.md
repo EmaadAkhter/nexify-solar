@@ -34,11 +34,13 @@ fallback.
 ## Connect the real dock (Rust backend, firmware 0.2+)
 
 1. Run the backend (see [backend/README.md](../backend/README.md)), e.g. `docker compose up -d` in `backend/`.
+   Hosted: [DEPLOY.md](../DEPLOY.md) (CockroachDB Cloud, Fly.io, Vercel).
 2. Set `NEXIFY_API_URL` (the backend's address), `NEXIFY_API_TOKEN` (its `CONSOLE_TOKEN`) and
    `CONSOLE_PASSWORD` for the web app. The token stays on the server.
 3. Provision the dock with `backend/scripts/provision.py`, pair the control box, then on the box
    choose *Setup → Add to web* and scan the QR code. It lands on `/console/add`.
-4. The console listens to the backend's live stream:
+4. The console listens to the backend's live stream (with `LIVE_STREAM=off`, as on Vercel Hobby,
+   it refreshes every 30 s instead):
    - **Fleet**: rows update in place as docks report. Search by site, city or device; filter
      by cause (counts on each chip); sort by rupees lost, loss %, energy, last report or name.
      The view is kept in the URL (`?q=&f=&sort=`).

@@ -51,7 +51,7 @@ pub async fn ingest(
     let commands: Vec<serde_json::Value> = match app.store().take_commands(&dev.device_id).await {
         Ok(cs) => cs
             .iter()
-            .map(|c| serde_json::json!({ "id": uuid::Uuid::from(c.cmd_id).to_string(), "kind": c.kind }))
+            .map(|c| serde_json::json!({ "id": c.cmd_id.to_string(), "kind": c.kind }))
             .collect(),
         Err(e) => {
             tracing::warn!(device = %dev.device_id, "commands unavailable: {e:#}");

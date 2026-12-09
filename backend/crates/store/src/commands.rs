@@ -10,102 +10,72 @@ use chrono::Utc;
 
 pub const COMMAND_TTL_S: i64 = 15 * 60;
 pub const COMMAND_KINDS: [&str; 2] = ["clean", "stop"];
+const COLS: &str = "device_id, cmd_id, kind, status, created_at, created_by, sent_at, done_at, result";
 
 /// A time-based uuid for now, with a random node.
-pub fn new_timeuuid() -> scylla::value::CqlTimeuuid {
+pub fn new_timeuuid() -> uuid::Uuid {
     let r = uuid::Uuid::new_v4();
     let b = r.as_bytes();
-    let ts = uuid::Timestamp::now(uuid::NoContext);
-    scylla::value::CqlTimeuuid::from(uuid::Uuid::new_v1(
-        ts,
-        &[b[0], b[1], b[2], b[3], b[4], b[5]],
-    ))
+    uuid::Uuid::new_v1(uuid::Timestamp::now(uuid::NoContext), &[b[0], b[1], b[2], b[3], b[4], b[5]])
 }
 
 impl Store {
     pub async fn queue_command(&self, device_id: &str, kind: &str, by: &str) -> Result<CommandRow> {
-        let id = new_timeuuid();
-        let now = Utc::now();
-        self.s
-            .execute_unpaged(
-                &self.q.put_command,
-                (device_id, id, kind, "queued", now, by),
-            )
-            .await?;
-        Ok(CommandRow {
-            device_id: device_id.to_owned(),
-            cmd_id: id,
-            kind: Some(kind.to_owned()),
-            status: Some("queued".into()),
-            created_at: Some(now),
-            created_by: Some(by.to_owned()),
-            sent_at: None,
-            done_at: None,
-            result: None,
-        })
+        Ok(sqlx::query_as(&format!(
+            "INSERT INTO commands (device_id, cmd_id, kind, status, created_at, created_by) \
+             VALUES ($1, $2, $3, 'queued', $4, $5) RETURNING {COLS}"
+        ))
+        .bind(device_id)
+        .bind(new_timeuuid())
+        .bind(kind)
+        .bind(Utc::now())
+        .bind(by)
+        .fetch_one(&self.db)
+        .await?)
     }
 
     /// Newest first.
     pub async fn commands(&self, device_id: &str, limit: i32) -> Result<Vec<CommandRow>> {
-        let res = self
-            .s
-            .execute_unpaged(&self.q.commands, (device_id, limit))
-            .await?
-            .into_rows_result()?;
-        Ok(res.rows::<CommandRow>()?.collect::<Result<_, _>>()?)
+        Ok(sqlx::query_as(&format!(
+            "SELECT {COLS} FROM commands WHERE device_id = $1 ORDER BY created_at DESC LIMIT $2"
+        ))
+        .bind(device_id)
+        .bind(limit as i64)
+        .fetch_all(&self.db)
+        .await?)
     }
 
-    pub async fn command_sent(
-        &self,
-        device_id: &str,
-        id: scylla::value::CqlTimeuuid,
-    ) -> Result<()> {
-        self.s
-            .execute_unpaged(&self.q.command_sent, (Utc::now(), device_id, id))
+    pub async fn command_done(&self, device_id: &str, id: uuid::Uuid, status: &str, result: &str) -> Result<()> {
+        sqlx::query("UPDATE commands SET status = $1, done_at = now(), result = $2 WHERE device_id = $3 AND cmd_id = $4")
+            .bind(status)
+            .bind(result)
+            .bind(device_id)
+            .bind(id)
+            .execute(&self.db)
             .await?;
         Ok(())
     }
 
-    pub async fn command_done(
-        &self,
-        device_id: &str,
-        id: scylla::value::CqlTimeuuid,
-        status: &str,
-        result: &str,
-    ) -> Result<()> {
-        self.s
-            .execute_unpaged(
-                &self.q.command_done,
-                (status, Utc::now(), result, device_id, id),
-            )
-            .await?;
-        Ok(())
-    }
-
-    /// Commands the dock should get now, oldest first; marks them sent and
+    /// Commands the dock should get now, oldest first. Marks them sent in
+    /// the same statement (so two uploads racing cannot both take one) and
     /// expires stale ones.
     pub async fn take_commands(&self, device_id: &str) -> Result<Vec<CommandRow>> {
-        let now = Utc::now().timestamp();
-        let mut out = vec![];
-        for c in self.commands(device_id, 20).await? {
-            if c.status.as_deref() != Some("queued") {
-                continue;
-            }
-            let age = now - c.created_at.map_or(now, |t| t.timestamp());
-            if age > COMMAND_TTL_S {
-                self.command_done(
-                    device_id,
-                    c.cmd_id,
-                    "expired",
-                    "The dock did not report in time.",
-                )
-                .await?;
-                continue;
-            }
-            self.command_sent(device_id, c.cmd_id).await?;
-            out.push(c);
-        }
-        out.reverse();
+        let ttl = format!("{COMMAND_TTL_S} seconds");
+        sqlx::query(
+            "UPDATE commands SET status = 'expired', done_at = now(), result = 'The dock did not report in time.' \
+             WHERE device_id = $1 AND status = 'queued' AND created_at < now() - $2::INTERVAL",
+        )
+        .bind(device_id)
+        .bind(&ttl)
+        .execute(&self.db)
+        .await?;
+        let mut out: Vec<CommandRow> = sqlx::query_as(&format!(
+            "UPDATE commands SET status = 'sent', sent_at = now() WHERE device_id = $1 AND status = 'queued' RETURNING {COLS}"
+        ))
+        .bind(device_id)
+        .fetch_all(&self.db)
+        .await?;
+        out.sort_by_key(|c| c.created_at);
         Ok(out)
     }
 }
