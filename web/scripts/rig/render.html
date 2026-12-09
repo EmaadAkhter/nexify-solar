@@ -1,0 +1,53 @@
+<!doctype html><html><body style="margin:0;background:transparent">
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const res = await fetch('robot.glb.gz'); let buf = await res.arrayBuffer();
+buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+const gltf = await new GLTFLoader().parseAsync(buf, '');
+const root = gltf.scene;
+const PARTS = ['panel','frame','refplate','cell_twin','cell_clean','dock_base','dock_cover','carriage_cover','carriage_drive','brush'];
+const L1 = new THREE.Vector3(0.35, 1, 0.55).normalize();
+const MATS = ['housing','aluminium','anodised','cell','cell_twin','cell_clean','dark','rubber','steel','brush'];
+function idMat(pi, mi) {
+  return new THREE.ShaderMaterial({
+    uniforms: { pi: { value: pi }, mi: { value: mi }, L: { value: L1 } },
+    vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `uniform float pi; uniform float mi; uniform vec3 L; varying vec3 vW;
+      void main(){ vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
+        float d = dot(n, L); float t = d > 0.75 ? 3. : d > 0.3 ? 2. : d > -0.2 ? 1. : 0.;
+        gl_FragColor = vec4(pi*20./255., t*60./255., mi*20./255., 1.); }`,
+    side: THREE.DoubleSide,
+  });
+}
+const meshes = {};
+root.traverse(o => { if (o.isMesh) { let q = o; while (q && !PARTS.includes(q.name)) q = q.parent; const p = q ? q.name : '?'; (meshes[p] ??= []).push(o); o.material = idMat(PARTS.indexOf(p) + 1, MATS.indexOf(o.material.name) + 1); } });
+const scene = new THREE.Scene(); scene.add(root);
+root.updateMatrixWorld(true);
+const BOX = new THREE.Box3().setFromObject(root);
+window.setup = (dir, size, only) => {
+  let box = BOX; if (only) { box = new THREE.Box3(); for (const k of only) for (const m of meshes[k]) box.expandByObject(m); }
+  const c = box.getCenter(new THREE.Vector3());
+  const d = new THREE.Vector3(...dir).normalize();
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 50);
+  cam.position.copy(c).addScaledVector(d, 10); cam.lookAt(c); cam.updateMatrixWorld();
+  // fit
+  const pts = []; for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) pts.push(new THREE.Vector3(x,y,z).applyMatrix4(cam.matrixWorldInverse));
+  const xs = pts.map(p=>p.x), ys = pts.map(p=>p.y);
+  const pad = 0.03; let l=Math.min(...xs)-pad, r=Math.max(...xs)+pad, b=Math.min(...ys)-pad, t=Math.max(...ys)+pad;
+  const w = r-l, h = t-b; const W = size, H = Math.round(size*h/w);
+  Object.assign(cam, { left:l, right:r, bottom:b, top:t }); cam.updateProjectionMatrix();
+  const rr = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true });
+  rr.setPixelRatio(1); rr.setSize(W, H); rr.setClearColor(0x000000, 0);
+  document.body.innerHTML=''; document.body.appendChild(rr.domElement);
+  window.renderSet = (visible) => { for (const [k, ms] of Object.entries(meshes)) for (const m of ms) m.visible = visible.includes(k); rr.render(scene, cam); return rr.domElement.toDataURL('image/png'); };
+  // projection helper: model-space point -> pixel
+  window.project = (v) => { const p = new THREE.Vector3(...v).project(cam); return [ (p.x+1)/2*W, (1-p.y)/2*H ]; };
+  // carriage axis in world for animation: object positions
+  const carriage = root.getObjectByName('carriage');
+  window.info = { W, H, carriageX: carriage.position.x, box: [box.min.toArray(), box.max.toArray()] };
+  return window.info;
+};
+window.ready = true;
+</script></body></html>
