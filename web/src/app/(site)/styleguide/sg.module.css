@@ -1,0 +1,63 @@
+/* Swatches for the token sheet: one class per token, so the page needs no inline styles. */
+.sw-paper { background: var(--paper); }
+.sw-paper-2 { background: var(--paper-2); }
+.sw-paper-3 { background: var(--paper-3); }
+.sw-white { background: var(--white); }
+.sw-ink { background: var(--ink); }
+.sw-ink-2 { background: var(--ink-2); }
+.sw-ink-3 { background: var(--ink-3); }
+.sw-cell { background: var(--cell); }
+.sw-cell-2 { background: var(--cell-2); }
+.sw-line { background: var(--line); }
+.sw-line-strong { background: var(--line-strong); }
+.sw-sun { background: var(--sun); }
+.sw-sun-hover { background: var(--sun-hover); }
+.sw-sun-press { background: var(--sun-press); }
+.sw-sun-ink { background: var(--sun-ink); }
+.sw-danger { background: var(--danger); }
+.sw-night { background: var(--night); }
+.sw-night-2 { background: var(--night-2); }
+.sw-night-3 { background: var(--night-3); }
+.sw-night-line { background: var(--night-line); }
+.sw-on-night { background: var(--on-night); }
+.sw-on-night-2 { background: var(--on-night-2); }
+.sw-sun-night { background: var(--sun-night); }
+.sw-c-cloud { background: var(--c-cloud); }
+.sw-c-dust { background: var(--c-dust); }
+.sw-c-shade { background: var(--c-shade); }
+.sw-c-wiring { background: var(--c-wiring); }
+.sw-v-healthy { background: var(--v-healthy); }
+.sheet { display: grid; gap: var(--s-3); grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); list-style: none; padding: 0; margin: 0; }
+.tok { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: 0.875rem; }
+.chip { height: 64px; border-bottom: 1px solid var(--line); }
+.tokBody { padding: var(--s-3); }
+.tokBody code { font-weight: 600; }
+.tokBody p { color: var(--ink-2); }
+.scale { display: grid; gap: var(--s-3); }
+.spaceRow { display: flex; align-items: center; gap: var(--s-4); font-size: 0.875rem; }
+.bar { height: 12px; background: var(--cell-2); }
+.states { display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.state { display: flex; flex-direction: column; gap: var(--s-2); align-items: flex-start; font-size: 0.875rem; color: var(--ink-2); }
+.night { background: var(--night); color: var(--on-night); padding: var(--s-5); border-radius: var(--radius); }
+.forceHover:global(.btn-primary) { background: var(--sun-hover); }
+.forceHover:global(.btn-quiet) { border-color: var(--ink); }
+.forceFocus { outline: 3px solid var(--sun); outline-offset: 3px; }
+.forceActive:global(.btn-primary) { background: var(--sun-press); transform: translateY(1px); }
+.forceActive:global(.btn-quiet) { background: color-mix(in oklab, var(--ink) 9%, transparent); }
+.h1 { font-size: var(--t-h1); font-stretch: 122%; font-weight: 650; line-height: var(--lh-tight); }
+.h2 { font-size: var(--t-h2); font-stretch: 125%; font-weight: 650; line-height: var(--lh-tight); }
+.h3 { font-size: var(--t-h3); font-stretch: 125%; font-weight: 650; }
+.lg { font-size: var(--t-lg); }
+.sm { font-size: var(--t-sm); }
+.xs { font-size: var(--t-xs); }
+.w1 { width: var(--s-1); }
+.w2 { width: var(--s-2); }
+.w3 { width: var(--s-3); }
+.w4 { width: var(--s-4); }
+.w5 { width: var(--s-5); }
+.w6 { width: var(--s-6); }
+.w7 { width: var(--s-7); }
+.w8 { width: var(--s-8); }
+.w9 { width: var(--s-9); }
+.w10 { width: var(--s-10); }
+.sw-v-healthy-ink { background: var(--v-healthy-ink); }

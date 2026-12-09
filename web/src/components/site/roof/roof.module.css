@@ -1,10 +1,12 @@
 /* The roof story is always on the dark "night drawing" ground, in both themes. */
-.story { position: relative; margin-top: 88px; background: #0b1531; color: #e8ecf5; }
+.story { position: relative; margin-top: var(--section); background: var(--night); color: var(--on-night); }
 .pin { position: relative; height: 100vh; min-height: 560px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); overflow: hidden; }
-.story[data-mode="static"] .pin, .story[data-mode="none"] .pin { height: auto; min-height: 520px; }
+.story:not([data-mode="scroll"]) .pin { height: auto; min-height: 520px; }
 .canvas { position: relative; min-height: 420px; }
 .canvas canvas { position: absolute !important; inset: 0; }
-.loading { position: absolute; inset: 0; }
+.still, .still img, .live { position: absolute; inset: 0; width: 100%; height: 100%; }
+.still img { object-fit: cover; }
+.live { background: var(--night); }
 /* Blueprint grid: strong while it is a drawing, gone once it is a roof. */
 .grid {
   position: absolute; inset: 0; pointer-events: none;
@@ -20,16 +22,18 @@
 .beats { list-style: none; margin: 0; padding: 0; display: grid; }
 .beat { grid-area: 1 / 1; transition: opacity 0.45s ease, transform 0.45s ease; opacity: 0; transform: translateY(14px); pointer-events: none; }
 .beat[data-active="true"] { opacity: 1; transform: none; pointer-events: auto; }
-.story[data-mode="none"] .beats { gap: 28px; }
-.story[data-mode="none"] .beat { grid-area: auto; opacity: 1; transform: none; }
-.beatK { font-size: 13px; font-weight: 700; color: #a3b0cc; letter-spacing: 0.06em; }
+.story:not([data-mode="scroll"]) .beats { gap: var(--s-6); }
+.story:not([data-mode="scroll"]) .beat { grid-area: auto; opacity: 1; transform: none; }
+.story:not([data-mode="scroll"]) .grid { opacity: 0; }
+.beatK { font-size: 13px; font-weight: 700; color: var(--on-night-2); letter-spacing: 0.06em; }
 .beat h3 { font-size: clamp(1.6rem, 2.6vw, 2.2rem); font-stretch: 118%; margin-top: 10px; line-height: 1.1; }
-.beat p { margin-top: 14px; font-size: 17px; color: #a3b0cc; max-width: 36ch; line-height: 1.55; }
+.beat p { margin-top: 14px; font-size: 17px; color: var(--on-night-2); max-width: 36ch; line-height: 1.55; }
 .meter { height: 3px; background: #24376b; width: 100%; max-width: 280px; }
 .meter span { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: #f5b83a; }
-.noGl { position: absolute; inset: auto 28px 28px; color: #a3b0cc; }
 @media (max-width: 860px) {
   .pin { grid-template-columns: 1fr; grid-template-rows: 58% 42%; }
+  .story:not([data-mode="scroll"]) .pin { grid-template-rows: auto auto; }
+  .story:not([data-mode="scroll"]) .canvas { aspect-ratio: 16 / 10; min-height: 0; }
   .copy { padding: 8px 22px 28px; justify-content: flex-start; }
   .beat p { font-size: 15.5px; }
 }

@@ -60,7 +60,7 @@ export function Savings() {
           <span>Cleans a year now</span><span>{cleansNow}</span>
           <span>With Nexify, only when it pays</span><span>about {cleansNexify}, under 1 L each</span>
         </div>
-        {saved === 0 && <p className={s.resultNote} style={{ color: "#eef1f6" }}>Weekly cleaning already keeps dust loss low. Nexify would save the labour and water, and still catch shade and wiring faults.</p>}
+        {saved === 0 && <p className={s.resultNote}>Weekly cleaning already keeps dust loss low. Nexify would save the labour and water, and still catch shade and wiring faults.</p>}
         <p className={s.resultNote}>
           Estimate. Dust at 0.37% a day (IIT Gandhinagar study), averaged over your cleaning cycle; Nexify cleans at a 5% alert,
           for about 2.5% average loss. Shade and wiring faults caught early are not counted here. We measure the real figure in the pilot.
