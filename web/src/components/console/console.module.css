@@ -416,7 +416,7 @@ a.row:focus-visible { outline-offset: -3px; }
 .authForm h1 { font-size: clamp(1.9rem, 3vw, 2.6rem); font-stretch: 125%; line-height: 1.05; }
 .authArt {
   margin: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; gap: 18px; padding: 28px;
-  background: #0d1a45;
+  background: #201e1b;
   border: 1px solid var(--card-line);
 }
 .authArt img { width: 100%; height: auto; display: block; }

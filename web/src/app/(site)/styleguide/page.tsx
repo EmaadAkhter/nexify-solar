@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 // [token, value, use, contrast on --paper, contrast on --night]
-const COLORS: [string, string, string, number, number][] = [["paper", "#eef1f6", "Page background", 1.0, 15.91], ["paper-2", "#e3e8f0", "Band background", 1.09, 14.64], ["paper-3", "#d6dde8", "Chips", 1.21, 13.18], ["white", "#ffffff", "Cards, inputs", 1.13, 18.01], ["ink", "#0e1b3d", "Text, headings", 14.92, 1.07], ["ink-2", "#44516f", "Secondary text", 6.99, 2.28], ["ink-3", "#5c6884", "Small print", 4.92, 3.23], ["cell", "#1c3478", "Cell blue, numbers", 10.24, 1.55], ["cell-2", "#27459a", "Labels, marks", 7.72, 2.06], ["line", "#c6cfdd", "Dividers", 1.39, 11.47], ["line-strong", "#8f9bb3", "Input and quiet-button borders", 2.47, 6.44], ["sun", "#f2a900", "Primary action", 1.77, 8.96], ["sun-hover", "#ffbe1f", "Primary hover", 1.47, 10.84], ["sun-press", "#d99600", "Primary pressed", 2.23, 7.13], ["sun-ink", "#6e4a00", "Amber text on light", 7.02, 2.27], ["danger", "#b3261e", "Errors", 5.77, 2.76], ["night", "#0b1531", "Hero, header, plates", 15.91, 1.0], ["night-2", "#11204a", "Raised on night", 13.95, 1.14], ["night-3", "#18295a", "Viewer floor", 12.34, 1.29], ["night-line", "#2a3d73", "Lines on night", 9.21, 1.73], ["on-night", "#e8ecf5", "Text on night", 1.05, 15.22], ["on-night-2", "#b4bfd8", "Secondary on night", 1.63, 9.77], ["sun-night", "#f5b83a", "Amber on night", 1.57, 10.12], ["c-cloud", "#1b64b8", "Cause: cloud", 5.21, 3.05], ["c-dust", "#8f6000", "Cause: dust", 4.83, 3.29], ["c-shade", "#6a4ce2", "Cause: shade", 4.95, 3.21], ["c-wiring", "#c62f30", "Cause: wiring", 4.82, 3.3], ["v-healthy", "#0b7a53", "Healthy", 4.73, 3.36], ["v-healthy-ink", "#075c3e", "Built tag text", 7.08, 2.25]];
+const COLORS: [string, string, string, number, number][] = [["paper", "#f5f2eb", "Page background", 1.0, 14.87], ["paper-2", "#ebe6db", "Band background", 1.11, 13.36], ["paper-3", "#ded7c8", "Chips", 1.28, 11.61], ["white", "#fffdf8", "Cards, inputs", 1.1, 16.36], ["ink", "#201e1b", "Text, headings", 14.87, 1.0], ["ink-2", "#4a453e", "Secondary text", 8.49, 1.75], ["ink-3", "#5d574e", "Small print", 6.39, 2.33], ["cell", "#1c3478", "Panel blue, 3D model only", 10.37, 1.43], ["cell-2", "#27459a", "Panel blue, 3D model only", 7.81, 1.9], ["line", "#d9d2c4", "Dividers", 1.34, 11.06], ["line-strong", "#958d7f", "Input and quiet-button borders", 2.94, 5.06], ["sun", "#f2a900", "Primary action", 1.8, 8.27], ["sun-hover", "#ffbe1f", "Primary hover", 1.49, 10.01], ["sun-press", "#d99600", "Primary pressed", 2.26, 6.58], ["sun-ink", "#6b4700", "Amber text on light", 7.43, 2.0], ["danger", "#b3261e", "Errors", 5.85, 2.54], ["night", "#201e1b", "Hero, footer, closing band", 14.87, 1.0], ["night-2", "#2b2824", "Raised on night", 13.12, 1.13], ["night-3", "#36322d", "Raised on charcoal", 11.38, 1.31], ["night-line", "#4a453e", "Lines on night", 8.49, 1.75], ["on-night", "#f5f2eb", "Text on night", 1.0, 14.87], ["on-night-2", "#c8c1b3", "Secondary on night", 1.6, 9.29], ["sun-night", "#f5b83a", "Amber on night", 1.59, 9.34], ["c-cloud", "#1b64b8", "Cause: cloud", 5.27, 2.82], ["c-dust", "#8f6000", "Cause: dust", 4.89, 3.04], ["c-shade", "#6a4ce2", "Cause: shade", 5.02, 2.97], ["c-wiring", "#c62f30", "Cause: wiring", 4.88, 3.05], ["v-healthy", "#0b7a53", "Healthy", 4.79, 3.11], ["v-healthy-ink", "#075c3e", "Built tag text", 7.2, 2.07]];
 
 const SPACE = [["s-1", 4], ["s-2", 8], ["s-3", 12], ["s-4", 16], ["s-5", 24], ["s-6", 32], ["s-7", 48], ["s-8", 64], ["s-9", 96], ["s-10", 128]] as const;
 const SPACE_CLASS = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10"] as const;
@@ -47,15 +47,15 @@ export default function Styleguide() {
         <section className={s.section} aria-labelledby="t-title">
           <h2 id="t-title" className={s.sectionHead}>Type: Archivo, one family</h2>
           <div className={g.scale}>
-            <p className={g.h1}>--t-h1 · Know why a roof lost power</p>
-            <p className={g.h2}>--t-h2 · One number, four causes</p>
+            <p className={g.h1}>--t-h1 · Find out why a roof is making less</p>
+            <p className={g.h2}>--t-h2 · One day at a dusty site</p>
             <p className={g.h3}>--t-h3 · Sensor head</p>
             <p className={g.lg}>--t-lg · Lead paragraphs, 20 px</p>
             <p>--t-base · Body, 17 px, line height 1.55</p>
             <p className={g.sm}>--t-sm · Secondary, 15 px</p>
             <p className={g.xs}>--t-xs · Sources and captions, 13 px</p>
           </div>
-          <p className={s.tableNote}>Headings at width 118–125%, weight 650; body at width 100%. Variable font, self-hosted, font-display: swap, split into unicode-range subsets so only Latin loads for English pages.</p>
+          <p className={s.tableNote}>Everything at normal width. Headings weight 700 with tight tracking: −0.04em at h1, −0.03em at h2. Body weight 400. Variable font, self-hosted, font-display: swap, split into unicode-range subsets so only Latin loads for English pages.</p>
         </section>
 
         <section className={s.section} aria-labelledby="s-title">
@@ -66,8 +66,8 @@ export default function Styleguide() {
             ))}
           </div>
           <ul className={s.list}>
-            <li><b>Radius</b><span>--radius 3px on every control and card. The cell chamfer (--chamfer 10–16px) is the brand shape for cards.</span></li>
-            <li><b>Shadow</b><span>--shadow-1 for cards on paper, --shadow-2 for screenshots on paper. Nothing else casts a shadow.</span></li>
+            <li><b>Radius</b><span>--radius 3px on controls only. Sections are separated by 1–2px charcoal rules, not boxes.</span></li>
+            <li><b>Shadow</b><span>None. Depth comes from rules and the one charcoal band.</span></li>
             <li><b>Touch</b><span>--tap 44px minimum height for every button, link in a menu, chip and field.</span></li>
             <li><b>Motion</b><span>--dur-1 150ms (hover), --dur-2 450ms (reveals), --dur-3 900ms (draw-ins, 3D fade). One curve, --ease. All motion stops with reduced motion; 3D falls back to its still.</span></li>
           </ul>
@@ -76,11 +76,11 @@ export default function Styleguide() {
         <section className={s.section} aria-labelledby="b-title">
           <h2 id="b-title" className={s.sectionHead}>Buttons</h2>
           <div className={g.states}>
-            <div className={g.state}><button className="btn btn-primary">Request a pilot</button>Default</div>
-            <div className={g.state}><button className={`btn btn-primary ${g.forceHover}`}>Request a pilot</button>Hover</div>
-            <div className={g.state}><button className={`btn btn-primary ${g.forceFocus}`}>Request a pilot</button>Focus (keyboard)</div>
-            <div className={g.state}><button className={`btn btn-primary ${g.forceActive}`}>Request a pilot</button>Active</div>
-            <div className={g.state}><button className="btn btn-primary" disabled>Request a pilot</button>Disabled</div>
+            <div className={g.state}><button className="btn btn-primary">Plan a pilot</button>Default</div>
+            <div className={g.state}><button className={`btn btn-primary ${g.forceHover}`}>Plan a pilot</button>Hover</div>
+            <div className={g.state}><button className={`btn btn-primary ${g.forceFocus}`}>Plan a pilot</button>Focus (keyboard)</div>
+            <div className={g.state}><button className={`btn btn-primary ${g.forceActive}`}>Plan a pilot</button>Active</div>
+            <div className={g.state}><button className="btn btn-primary" disabled>Plan a pilot</button>Disabled</div>
             <div className={g.state}><button className="btn btn-primary" aria-busy="true">Sending request…</button>Loading</div>
           </div>
           <div className={`${g.states} ${s.sectionTight}`}>
@@ -93,7 +93,7 @@ export default function Styleguide() {
           </div>
           <div className={`${g.night} ${s.sectionTight} on-night`}>
             <div className={g.states}>
-              <div className={g.state}><button className="btn btn-primary">Request a pilot</button>Primary on night</div>
+              <div className={g.state}><button className="btn btn-primary">Plan a pilot</button>Primary on night</div>
               <div className={g.state}><button className="btn btn-quiet">Open the demo console</button>Quiet on night</div>
             </div>
           </div>

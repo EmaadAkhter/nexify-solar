@@ -2,41 +2,40 @@
 
 /* ------------------------------------------------------------------------
    Nexify design tokens (the token sheet lives at /styleguide)
-   The look comes from the panel itself: monocrystalline cell blue, the
-   silver of busbars and frames, and sunlight amber for "what the sun
-   should give". The signature shape is the pseudo-square cell with clipped
-   corners (.cell). One family, Archivo: wide for headlines, normal width
-   for reading. Every value below is a token; components use only these.
+   Warm paper, charcoal ink and one accent: sunlight amber, for "what the
+   sun should give" and for the one action on a screen. Structure comes from
+   rules and type, not boxes. One family, Archivo at normal width, tight
+   tracking on large headings. Every value below is a token; components use only these.
    ------------------------------------------------------------------------ */
 :root {
   --font: "Archivo Variable", "Archivo", system-ui, sans-serif;
 
   /* Colour: light surfaces (website) */
-  --paper: #eef1f6;
-  --paper-2: #e3e8f0;
-  --paper-3: #d6dde8;
-  --white: #ffffff;
-  --ink: #0e1b3d;
-  --ink-2: #44516f;
-  --ink-3: #5c6884;
+  --paper: #f5f2eb;
+  --paper-2: #ebe6db;
+  --paper-3: #ded7c8;
+  --white: #fffdf8;
+  --ink: #201e1b;
+  --ink-2: #4a453e;
+  --ink-3: #5d574e;
   --cell: #1c3478;
   --cell-2: #27459a;
   --busbar: #a7b2c5;
-  --line: #c6cfdd;
-  --line-strong: #8f9bb3;
+  --line: #d9d2c4;
+  --line-strong: #958d7f;
   --sun: #f2a900;
   --sun-hover: #ffbe1f;
   --sun-press: #d99600;
-  --sun-ink: #6e4a00;
+  --sun-ink: #6b4700;
   --danger: #b3261e;
 
   /* Colour: night surfaces (hero, roof story, console) */
-  --night: #0b1531;
-  --night-2: #11204a;
-  --night-3: #18295a;
-  --night-line: #2a3d73;
-  --on-night: #e8ecf5;
-  --on-night-2: #b4bfd8;
+  --night: #201e1b;
+  --night-2: #2b2824;
+  --night-3: #36322d;
+  --night-line: #4a453e;
+  --on-night: #f5f2eb;
+  --on-night-2: #c8c1b3;
   --sun-night: #f5b83a;
 
   /* Causes, light surface */
@@ -131,9 +130,9 @@ a:hover { text-decoration-thickness: 2px; }
 img, svg, picture { display: block; max-width: 100%; }
 figure { margin: 0; }
 img { height: auto; }
-h1, h2, h3 { font-stretch: 125%; font-weight: 650; line-height: var(--lh-tight); letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
-h1 { font-size: var(--t-h1); }
-h2 { font-size: var(--t-h2); }
+h1, h2, h3 { font-weight: 700; line-height: var(--lh-tight); letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+h1 { font-size: var(--t-h1); letter-spacing: -0.04em; line-height: 0.98; }
+h2 { font-size: var(--t-h2); letter-spacing: -0.03em; }
 h3 { font-size: var(--t-h3); line-height: 1.2; }
 p { margin: 0; text-wrap: pretty; }
 :focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; border-radius: 2px; }
@@ -211,6 +210,6 @@ fieldset.sr-reset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
 /* Development-only poster renderer (/render) */
 .render-stage { position: fixed; inset: 0; }
-.render-hero { background: radial-gradient(120% 70% at 80% 20%, rgb(255 178 90 / 0.20), transparent 60%), var(--night); }
-.render-product { background: radial-gradient(90% 80% at 50% 30%, var(--night-3), var(--night) 70%); }
+.render-hero { background: var(--night); }
+.render-product { background: var(--night); }
 .render-roof { background: var(--night); }

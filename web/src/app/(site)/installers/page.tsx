@@ -27,9 +27,8 @@ export default function Installers() {
     <>
       <header className={s.plate}>
         <div className={`wrap ${s.plateIn}`}>
-          <p className={s.kicker}>For installers, PM Surya Ghar vendors and O&amp;M contractors</p>
           <h1>Know which roofs need you before the customer calls.</h1>
-          <p className={s.lead}>For teams who look after many small systems with no one on site.</p>
+          <p className={s.lead}>For PM Surya Ghar vendors and O&amp;M contractors who look after many small systems with nobody on site.</p>
         </div>
       </header>
       <section className={`wrap ${s.section}`} aria-labelledby="gets-title">
@@ -42,8 +41,8 @@ export default function Installers() {
           ))}
         </div>
         <div className={s.ctaRow}>
-          <Link href="/pilot" className="btn btn-primary">Request a pilot</Link>
-          <Link href="/console" className="btn btn-quiet">Explore the fleet console</Link>
+          <Link href="/pilot" className="btn btn-primary">Plan a 10-roof pilot</Link>
+          <Link href="/console" className="btn btn-quiet">See the demo fleet</Link>
         </div>
       </section>
     </>

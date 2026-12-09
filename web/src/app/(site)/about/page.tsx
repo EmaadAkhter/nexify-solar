@@ -20,10 +20,9 @@ export default function About() {
     <>
       <header className={s.plate}>
         <div className={`wrap ${s.plateIn}`}>
-          <p className={s.kicker}>Rizvi College of Engineering, Mumbai</p>
           <h1>Team Nexify</h1>
           <p className={s.lead}>
-            Vishwakarma Awards 2026–27, IIT Hyderabad, Sustainable Energy track (Solar &amp; Regenerative Charging
+            Engineering students at Rizvi College, Mumbai. Entered in the Vishwakarma Awards 2026–27, IIT Hyderabad, Sustainable Energy track (Solar &amp; Regenerative Charging
             Infrastructure). Application VK26-IITH-SE-0109.
           </p>
         </div>
@@ -36,7 +35,7 @@ export default function About() {
           ))}
         </ul>
         <p className={`muted ${s.more}`}>Faculty mentors: Prof. Ramkumar Maurya and Prof. Vijay Shanker.</p>
-        <div className={s.ctaRow}><Link href="/pilot" className="btn btn-primary">Request a pilot</Link></div>
+        <div className={s.ctaRow}><Link href="/pilot" className="btn btn-primary">Plan a 10-roof pilot</Link></div>
       </section>
     </>
   );

@@ -14,8 +14,7 @@ export default function Pilot() {
     <>
       <header className={s.plate}>
         <div className={`wrap ${s.plateIn}`}>
-          <p className={s.kicker}>Pilot</p>
-          <h1>Run a pilot on your roofs.</h1>
+          <h1>Run a 60-day pilot on your roofs.</h1>
           <p className={s.lead}>We fit sensor heads on a handful of your systems, and robots where the rows allow. You get the console and a report of every case after 60 days.</p>
         </div>
       </header>

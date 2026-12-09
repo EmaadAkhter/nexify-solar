@@ -44,13 +44,13 @@ export default function ProductScene({ view, onSlow, onReady, still, tick = 0 }:
   return (
     <Canvas frameloop="demand" shadows dpr={still ? 2 : [1, 1.75]} camera={{ fov: 32, near: 0.1, far: 60, position: [3, 2.6, 5] }}
       gl={{ antialias: true, alpha: true }} aria-hidden>
-      <hemisphereLight args={["#fff1dc", "#0b1531", 0.7]} />
+      <hemisphereLight args={["#fff1dc", "#201e1b", 0.7]} />
       <directionalLight castShadow position={[4, 6, 3]} intensity={2.2} color="#fff1d6" shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4} shadow-bias={-0.0004} />
-      <directionalLight position={[-5, 3, -3]} intensity={0.7} color="#9fb4ff" />
+      <directionalLight position={[-5, 3, -3]} intensity={0.7} color="#e6d6bf" />
       <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, GROUND, 0]}>
         <circleGeometry args={[4.2, 64]} />
-        <meshStandardMaterial color="#18295a" roughness={0.9} />
+        <meshStandardMaterial color="#2b2824" roughness={0.9} />
       </mesh>
       <DockModel state={state} />
       <Rig view={view} state={state} onSlow={onSlow} onReady={onReady} tick={tick} />

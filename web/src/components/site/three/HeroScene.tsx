@@ -98,12 +98,12 @@ export default function HeroScene({ active = true, still, onTick, onSlow, onRead
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance", preserveDrawingBuffer: still !== undefined }}
       aria-hidden
     >
-      <hemisphereLight args={["#ffe2b8", "#33406a", 0.9]} />
-      <ambientLight intensity={0.35} color="#b9c8ff" />
+      <hemisphereLight args={["#ffe2b8", "#3b342b", 0.9]} />
+      <ambientLight intensity={0.35} color="#f0e2cc" />
       {/* low evening sun from the right and behind */}
       <directionalLight castShadow position={[5, 3.2, -2.5]} intensity={3.2} color="#ffc27a"
         shadow-mapSize={[1024, 1024]} shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4} shadow-bias={-0.0004} />
-      <directionalLight position={[-4, 2.5, 4]} intensity={0.45} color="#9fb4ff" />
+      <directionalLight position={[-4, 2.5, 4]} intensity={0.45} color="#e6d6bf" />
       {/* roof slab and parapet */}
       <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, GROUND, 0]}>
         <planeGeometry args={[14, 9]} />
@@ -113,7 +113,7 @@ export default function HeroScene({ active = true, still, onTick, onSlow, onRead
         <boxGeometry args={[14, 0.56, 0.22]} />
         <meshStandardMaterial color="#7a7e88" roughness={0.9} />
       </mesh>
-      <fog attach="fog" args={["#0b1531", 9, 20]} />
+      <fog attach="fog" args={["#201e1b", 9, 20]} />
       <DockModel state={state} />
       <Driver state={state} still={still} onTick={onTick} onSlow={onSlow} onReady={onReady} wide={wide} />
     </Canvas>

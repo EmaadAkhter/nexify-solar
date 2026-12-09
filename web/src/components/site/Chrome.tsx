@@ -13,7 +13,7 @@ const NAV = [
 ];
 
 function Mark() {
-  return <span className={`cell ${s.mark}`} aria-hidden />;
+  return <span className={s.mark} aria-hidden />;
 }
 
 export function Header() {
@@ -30,15 +30,15 @@ export function Header() {
         <Link href="/" className={s.logo} aria-label="Nexify, home"><Mark />Nexify</Link>
         <nav className={s.nav} aria-label="Main">{links}</nav>
         <div className={s.ctas}>
-          <Link href="/console" className="btn btn-quiet on-night">Open the console</Link>
-          <Link href="/pilot" className="btn btn-primary">Request a pilot</Link>
+          <Link href="/console" className="btn btn-quiet">Demo console</Link>
+          <Link href="/pilot" className="btn btn-primary">Plan a pilot</Link>
         </div>
         <details className={s.menu} ref={menu}>
           <summary aria-label="Menu"><span className={s.burger} aria-hidden /><span className={s.menuLabel}>Menu</span></summary>
           <nav className={s.sheet} aria-label="Main, small screens">
             {links}
-            <Link href="/console">Open the console</Link>
-            <Link href="/pilot" className="btn btn-primary">Request a pilot</Link>
+            <Link href="/console">Demo console</Link>
+            <Link href="/pilot" className="btn btn-primary">Plan a pilot</Link>
           </nav>
         </details>
       </div>
@@ -62,9 +62,9 @@ export function Footer() {
           {NAV.slice(0, 4).map((n) => <Link key={n.href} href={n.href}>{n.label}</Link>)}
         </nav>
         <nav aria-label="Footer, contact">
-          <h2>Talk to us</h2>
-          <Link href="/pilot">Request a pilot</Link>
-          <Link href="/console">Open the console</Link>
+          <h2>Get in touch</h2>
+          <Link href="/pilot">Plan a pilot</Link>
+          <Link href="/console">Demo console</Link>
           <Link href="/about">Team</Link>
         </nav>
       </div>
