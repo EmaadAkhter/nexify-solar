@@ -1,13 +1,17 @@
 # Web: B2B site and console
 
-Next.js (App Router, TypeScript), D3 for the charts, Supabase (Postgres) for live data.
+Next.js (App Router, TypeScript), D3 for the charts, React Three Fiber + GSAP for the motion.
+Live data comes from the Rust backend (`backend/`); Supabase is the older v1 path.
 
 | Path | What |
 |---|---|
 | `/` `/how-it-works` `/product` `/installers` `/savings` `/pilot` `/about` | Marketing site for installers, PM Surya Ghar vendors, housing societies |
 | `/console` | Fleet triage: every site ranked by rupees lost per day, with the cause and the next step |
-| `/console/[site]` | Site console: verdict, evidence board, loss river, I–V fingerprint, sun clock, case files, robot |
-| `/api/ingest` | The dock uploads here (`x-device-id`, `x-device-key`) |
+| `/console/[site]` | Site console: verdict, evidence board, loss river, I–V fingerprint, 3D I–V history, sun clock, case files, robot, hardware |
+| `/console/add` | Add a dock with the claim code (or QR) from the control box |
+| `/console/login` | Password for live sites, when `CONSOLE_PASSWORD` is set |
+| `/api/console/*` | Server-side proxies to the Rust API (claim, code lookup, live SSE stream) |
+| `/api/ingest` | v1 only: dock uploads with `x-device-key` (firmware 0.1) |
 | `/api/sites`, `/api/sites/[id]` | The same data as JSON |
 | `/api/pilot` | Pilot request form |
 
@@ -22,7 +26,25 @@ npm run dev        # http://localhost:3000
 With no environment variables the whole site and console run on a **simulated demo fleet**
 (`src/lib/demo.ts`), labelled "Demo data (simulated)" wherever it appears.
 
-## Connect the real dock
+## Connect the real dock (Rust backend, firmware 0.2+)
+
+1. Run the backend (see [backend/README.md](../backend/README.md)), e.g. `docker compose up -d` in `backend/`.
+2. Set `NEXIFY_API_URL` (the backend's address), `NEXIFY_API_TOKEN` (its `CONSOLE_TOKEN`) and
+   `CONSOLE_PASSWORD` for the web app. The token stays on the server.
+3. Provision the dock with `backend/scripts/provision.py`, pair the control box, then on the box
+   choose *Setup → Add to web* and scan the QR code. It lands on `/console/add`.
+4. The console listens to the backend's live stream and refreshes as soon as the dock reports.
+
+### Motion
+
+- Home: `components/site/roof/` is a pinned scroll story. The roof is built from code (no model
+  file): a top-down plan drawn in edges lifts into a 3D roof, dust settles, the carriage cleans.
+  It renders only on scroll (`frameloop="demand"`), shows a still frame with reduced motion, and
+  falls back to text without WebGL.
+- How it works: `LayerStepper` animates six situations in 2D; arrow keys step through them.
+- Console: `IvHistory` turns one sweep per day into a 3D surface, with a day slider and a table view.
+
+## Connect the real dock (v1, Supabase)
 
 1. Create a free Supabase project. In its SQL editor run `supabase/schema.sql`. Before running,
    change `'change-me'` at the bottom to your own device key.

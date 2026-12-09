@@ -10,7 +10,16 @@ wiring or just cloud) and sends a rail-mounted robot to clean it when dust is th
 |---|---|
 | `firmware/dock` | ESP32 #1: sensing, I–V tracer, decision engine, robot, cloud upload |
 | `firmware/controlbox` | ESP32 #2: indoor touch screen |
-| `firmware/common` | Radio messages shared by both boards |
-| `web` | B2B website and live dashboard (in progress) |
+| `firmware/common` | Radio messages and pairing/signing crypto shared by both boards |
+| `backend` | Rust API and event workers on ScyllaDB and NATS JetStream |
+| `web` | B2B website and live console (Next.js) |
 
-Start with [firmware/README.md](firmware/README.md).
+```
+dock ──signed HTTPS──▶ backend /v1/ingest ──▶ NATS JetStream ──▶ writer ▶ ScyllaDB
+  ▲  ESP-NOW (paired,                                         ├▶ rollup ▶ river, sun clock, state ─▶ SSE ─▶ web console
+  │  encrypted)                                               └▶ cases  ▶ case files per site
+control box (touch screen, claim code + QR) ───────────────────────────────────▶ /console/add
+```
+
+Start with [firmware/README.md](firmware/README.md), then [backend/README.md](backend/README.md)
+and [web/README.md](web/README.md).
