@@ -209,3 +209,17 @@
 .flash { animation: rowFlash 1.6s ease-out; }
 @keyframes rowFlash { from { background: color-mix(in srgb, var(--vc) 16%, transparent); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .flash { animation: none; } }
+
+/* ---- Day picker ---------------------------------------------------------------- */
+.dayPicker { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.dayPicker button {
+  font: inherit; font-size: 16px; min-width: 34px; height: 34px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer;
+}
+.dayPicker button:disabled { opacity: 0.35; cursor: default; }
+.dayPicker input {
+  font: inherit; font-size: 14px; color: var(--ink); background: var(--paper-2); color-scheme: dark;
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; height: 34px;
+}
+.dayPicker[aria-busy="true"] { opacity: 0.6; }
+.dayToday { font-size: 14px !important; }

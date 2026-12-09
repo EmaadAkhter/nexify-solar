@@ -112,6 +112,16 @@ export interface SiteDetail extends SiteSummary {
   devices?: { device_id: string; kind: string | null; name: string | null }[];
   attachments?: Attachment[];
   boxCheck?: string | null;
+  /** Rust API: the local day this page shows (picked with ?day=YYYY-MM-DD). */
+  day?: SiteDay;
+}
+
+export interface SiteDay {
+  date: string;      // YYYY-MM-DD, site-local
+  start: number;     // ms
+  end: number;       // ms (now, for today)
+  isToday: boolean;
+  oldest: string;    // earliest day with readings
 }
 
 export interface Attachment {

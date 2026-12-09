@@ -220,8 +220,9 @@ async function apiSummaries(): Promise<SiteSummary[]> {
   return apiGet<SiteSummary[]>("/v1/sites");
 }
 
-async function apiDetail(id: string): Promise<SiteDetail | null> {
-  const d = await apiGet<ApiDetail>(`/v1/sites/${encodeURIComponent(id)}`);
+async function apiDetail(id: string, day?: string): Promise<SiteDetail | null> {
+  const q = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `?day=${day}` : "";
+  const d = await apiGet<ApiDetail>(`/v1/sites/${encodeURIComponent(id)}${q}`);
   if (d.empty && d.summary) {
     // A site with no dock yet: an empty page that says so.
     return { ...d.summary, unit: "W", readings: [], river: [], riverTotalsKwh: { actual: 0, wiring: 0, shade: 0, dust: 0, unexplained: 0, cloud: 0 },
@@ -253,9 +254,11 @@ export async function getFleet(opts: { live?: boolean } = {}): Promise<SiteSumma
   return [...live, ...demoFleet(Date.now(), TARIFF)];
 }
 
-export async function getSite(id: string, opts: { live?: boolean } = {}): Promise<SiteDetail | null> {
+export async function getSite(id: string, opts: { live?: boolean; day?: string } = {}): Promise<SiteDetail | null> {
   if (apiConfigured()) {
-    const d = await apiDetail(id).catch((e) => {
+    const d = await apiDetail(id, opts.day).catch(async (e) => {
+      // A day out of range falls back to the default day.
+      if (e instanceof ApiError && e.status === 400 && opts.day) return apiDetail(id).catch(() => null);
       if (!(e instanceof ApiError && e.status === 404)) console.error("[data] site unavailable:", e instanceof Error ? e.message : e);
       return null;
     });

@@ -3,7 +3,7 @@ use crate::routes::pairing::NewSite;
 use crate::state::AppState;
 use crate::views::{self, SiteSummary};
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use domain::Verdict;
 use serde_json::{Value, json};
@@ -123,20 +123,54 @@ pub async fn create(
     Ok(Json(json!({ "ok": true, "id": id })))
 }
 
-/// The day the console shows: today, or yesterday before 09:00 local.
-fn view_day(app: &AppState, now: i64) -> (i64, i64) {
+/// The day the console shows by default: today, or yesterday before 09:00 local.
+fn default_day(app: &AppState, now: i64) -> i64 {
     let start = app.ctx.settings.local_day_start(now);
     if now - start < 9 * 3600 {
-        (start - 86400, start)
+        start - 86400
     } else {
-        (start, now)
+        start
     }
+}
+
+/// Raw readings are kept 180 days; older days have nothing to show.
+const MAX_DAYS_BACK: i64 = 180;
+
+#[derive(serde::Deserialize, Default)]
+pub struct DayQuery {
+    /// Local date, YYYY-MM-DD.
+    pub day: Option<String>,
+}
+
+/// Start of the requested local day, checked against what is stored.
+fn chosen_day(app: &AppState, q: &DayQuery, now: i64) -> ApiResult<i64> {
+    let Some(d) = q.day.as_deref().filter(|d| !d.is_empty()) else {
+        return Ok(default_day(app, now));
+    };
+    let date = chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d")
+        .map_err(|_| ApiError::bad("day must be YYYY-MM-DD."))?;
+    let off = app.ctx.settings.tz_offset_min * 60;
+    let start = date
+        .and_hms_opt(0, 0, 0)
+        .expect("midnight")
+        .and_utc()
+        .timestamp()
+        - off;
+    let today = app.ctx.settings.local_day_start(now);
+    if start > today {
+        return Err(ApiError::bad("That day has not happened yet."));
+    }
+    if start < today - MAX_DAYS_BACK * 86400 {
+        return Err(ApiError::bad("Readings are kept for 180 days."));
+    }
+    Ok(start)
 }
 
 pub async fn detail(
     State(app): State<AppState>,
     h: HeaderMap,
     Path(id): Path<String>,
+    Query(q): Query<DayQuery>,
 ) -> ApiResult<Json<Value>> {
     let org = app.auth_console(&h).await?;
     let site = app
@@ -151,7 +185,9 @@ pub async fn detail(
     };
     let st = app.store();
     let now = domain::time::now();
-    let (t0, t1) = view_day(&app, now);
+    let t0 = chosen_day(&app, &q, now)?;
+    let t1 = (t0 + 86400).min(now);
+    let is_today = t0 == app.ctx.settings.local_day_start(now);
 
     // Readings thinned to one per minute for the charts.
     let raw = st.readings(&dev, t0, t1).await?;
@@ -164,12 +200,17 @@ pub async fn detail(
         }
     }
     let (river, totals) = views::river(&st.rollups(&dev, t0, t1).await?);
-    let today = app.ctx.settings.local_day_start(t0 + 3600);
+    let today = t0;
     let tz = app.ctx.settings.tz_offset_min * 60;
     let sun = views::sun_clock(&st.loss_hours(&dev, today - 13 * 86400).await?, today, tz);
 
     let sweeps = st.recent_sweeps(&dev, 200, 1).await?;
-    let latest = sweeps.first().map(views::SweepView::from);
+    // The last sweep of the chosen day.
+    let latest = st
+        .sweeps_between(&dev, t0, t1, 1)
+        .await?
+        .first()
+        .map(views::SweepView::from);
     // Baseline: the best sweep in the last month (closest to a clean panel).
     let baseline = sweeps
         .iter()
@@ -179,31 +220,31 @@ pub async fn detail(
             q(a).total_cmp(&q(b))
         })
         .map(views::SweepView::from);
-    // One sweep per local day (the brightest), last 14 days, oldest first.
-    let mut by_day: std::collections::BTreeMap<i64, &domain::Sweep> = Default::default();
-    for sw in sweeps
-        .iter()
-        .filter(|s| s.t >= today - 13 * 86400 && !s.v.is_empty())
-    {
-        let d = app.ctx.settings.local_day_start(sw.t);
-        if by_day
-            .get(&d)
-            .is_none_or(|b| sw.g.unwrap_or(0.0) > b.g.unwrap_or(0.0))
-        {
-            by_day.insert(d, sw);
+    // One sweep per local day, the one nearest solar noon (11:30–14:00 local),
+    // for the 14 days ending on the chosen day, oldest first.
+    let mut iv_history: Vec<Value> = vec![];
+    for k in (0..14).rev() {
+        let d = today - k * 86400;
+        let mut got = st.sweeps_between(&dev, d + 41400, d + 50400, 1).await?;
+        if got.is_empty() {
+            got = st
+                .sweeps_between(&dev, d + 9 * 3600, d + 16 * 3600, 1)
+                .await?;
+        }
+        if let Some(s) = got.into_iter().find(|s| !s.v.is_empty()) {
+            iv_history.push(json!({ "t": s.t * 1000, "g": s.g.unwrap_or(0.0), "v": s.v, "i": s.i, "pmax": s.pmax.unwrap_or(0.0), "ff": s.ff.unwrap_or(0.0) }));
         }
     }
-    let iv_history: Vec<Value> = by_day
-        .values()
-        .map(|s| json!({ "t": s.t * 1000, "g": s.g.unwrap_or(0.0), "v": s.v, "i": s.i, "pmax": s.pmax.unwrap_or(0.0), "ff": s.ff.unwrap_or(0.0) }))
-        .collect();
     let cases: Vec<views::CaseView> = st
         .cases(&id, 12)
         .await?
         .into_iter()
         .map(Into::into)
         .collect();
-    let witnesses = views::witnesses(raw.last(), sum.verdict);
+    let witnesses = views::witnesses(
+        raw.iter().rev().find(|r| r.pr.is_some()).or(raw.last()),
+        sum.verdict,
+    );
     let attachments = st.attachments(&dev).await?;
     let devices = st.site_devices(&id).await?;
     // The box's pairing check code, so the installer can compare it with the box screen.
@@ -217,6 +258,42 @@ pub async fn detail(
         .and_then(|d| d.get("check").and_then(|c| c.as_str()).map(str::to_owned));
 
     let mut v = serde_json::to_value(&sum).map_err(anyhow::Error::from)?;
+    // On a past day the headline numbers are that day's.
+    let day_info = json!({
+        "date": domain::time::day(t0 + 43200).to_string(),
+        "start": t0 * 1000,
+        "end": t1 * 1000,
+        "isToday": is_today,
+        "oldest": domain::time::day(app.ctx.settings.local_day_start(now) - MAX_DAYS_BACK * 86400 + 43200).to_string(),
+    });
+    if !is_today && let Value::Object(o) = &mut v {
+        let made = totals.actual;
+        let lost = totals.dust + totals.shade + totals.wiring + totals.unexplained;
+        let day_loss = if made + lost > 0.0 {
+            lost / (made + lost) * 100.0
+        } else {
+            0.0
+        };
+        if let Some(last) = raw.iter().rev().find(|r| r.pr.is_some()) {
+            o.insert("verdict".into(), json!(last.vd));
+            o.insert("confidence".into(), json!(last.cf.unwrap_or(0)));
+            o.insert(
+                "action".into(),
+                json!(last.ac.clone().unwrap_or_else(|| "none".into())),
+            );
+            o.insert("reason".into(), json!(views::reason(last.vd)));
+            o.insert("pr".into(), json!(last.pr));
+        }
+        o.insert("kwhToday".into(), json!(made));
+        o.insert("kwhLostToday".into(), json!(lost));
+        o.insert("lossPct".into(), json!(day_loss));
+        // What that day's faults actually cost (weather and unclear excluded).
+        let fault_kwh = totals.dust + totals.shade + totals.wiring;
+        o.insert(
+            "inrLostPerDay".into(),
+            json!(fault_kwh * site.tariff_inr.unwrap_or(views::DEFAULT_TARIFF)),
+        );
+    }
     let extra = json!({
         "unit": "W",
         "readings": readings,
@@ -233,6 +310,7 @@ pub async fn detail(
         "attachments": attachments,
         "boxCheck": box_check,
         "ivHistory": iv_history,
+        "day": day_info,
     });
     if let (Value::Object(a), Value::Object(b)) = (&mut v, extra) {
         a.extend(b);

@@ -33,6 +33,10 @@ impl Prepared {
                 "SELECT {SWEEP_COLS} FROM nexify.sweeps_by_device_month WHERE device_id = ? AND month = ? LIMIT ?"
             ))
             .await?,
+            sweeps_range: p(format!(
+                "SELECT {SWEEP_COLS} FROM nexify.sweeps_by_device_month WHERE device_id = ? AND month = ? AND ts >= ? AND ts < ? LIMIT ?"
+            ))
+            .await?,
             insert_event: p("INSERT INTO nexify.events_by_device_month (device_id, month, ts, event_id, type, data) \
                              VALUES (?, ?, ?, ?, ?, ?)"
                 .into())
@@ -178,6 +182,34 @@ impl Store {
                 .execute_unpaged(
                     &self.q.sweeps_month,
                     (device_id, m, limit - out.len() as i32),
+                )
+                .await?
+                .into_rows_result()?;
+            for r in res.rows::<SweepRow>()? {
+                out.push(r?.into_domain());
+            }
+            if out.len() as i32 >= limit {
+                break;
+            }
+        }
+        Ok(out)
+    }
+
+    /// Sweeps in [t0, t1), newest first, at most `limit`.
+    pub async fn sweeps_between(
+        &self,
+        device_id: &str,
+        t0: i64,
+        t1: i64,
+        limit: i32,
+    ) -> Result<Vec<domain::Sweep>> {
+        let mut out = vec![];
+        for m in months_between(t0, t1) {
+            let res = self
+                .s
+                .execute_unpaged(
+                    &self.q.sweeps_range,
+                    (device_id, m, ts(t0), ts(t1), limit - out.len() as i32),
                 )
                 .await?
                 .into_rows_result()?;

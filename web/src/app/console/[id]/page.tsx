@@ -5,6 +5,11 @@ import { getSite } from "@/lib/data";
 import { ACTION, VERDICT } from "@/lib/verdicts";
 import { ago, day, inr, kwh, pct, time } from "@/lib/format";
 import { demoDay } from "@/lib/demo";
+import { DayPicker } from "@/components/console/DayPicker";
+
+function longDay(ms: number) {
+  return new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(ms + 6 * 3600000));
+}
 import { Evidence } from "@/components/console/Evidence";
 import { LossRiver } from "@/components/console/LossRiver";
 import { IvFingerprint } from "@/components/console/IvFingerprint";
@@ -17,14 +22,24 @@ import s from "@/components/console/console.module.css";
 
 export const dynamic = "force-dynamic";
 
-export default async function SitePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function SitePage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ day?: string }>;
+}) {
   const { id } = await params;
+  const { day: dayParam } = await searchParams;
   const inside = await signedIn();
-  const site = await getSite(id, { live: inside });
+  const site = await getSite(id, { live: inside, day: dayParam });
   if (!site && !inside) redirect(`/console/login?next=${encodeURIComponent(`/console/${id}`)}`);
   if (!site) notFound();
   const v = VERDICT[site.verdict];
-  const { start, label } = demoDay(Date.now());
+  // The day shown: chosen with the picker (Rust API), else the demo's day.
+  const todayIst = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+  const shown = site.day
+    ? { start: site.day.start, label: site.day.isToday ? "Today" : longDay(site.day.start) }
+    : demoDay(Date.now());
+  const { start, label } = shown;
+  const relative = label === "Today" || label === "Yesterday";
+  const onDay = relative ? label.toLowerCase() : `on ${label}`;
   const dayLabels = Array.from({ length: 14 }, (_, k) => k - 13).map((d) => (d === 0 ? label : day(start + d * 86400000 + 6 * 3600000)));
   const agreeing = site.witnesses.filter((w) => w.stance === "supports").length;
 
@@ -34,6 +49,7 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
         <Link href="/console">Fleet</Link><span aria-hidden>/</span>
         <span>{site.name}, {site.city}</span>
         <span className="tag-sim">{site.live ? `Live device, last report ${ago(site.lastSeen)}` : site.lastSeen && site.devices ? `Simulated dock, last report ${ago(site.lastSeen)}` : "Demo data (simulated)"}</span>
+        {site.day && <DayPicker day={site.day} today={todayIst} />}
       </div>
 
       <section className={s.top}>
@@ -47,7 +63,7 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
             <div className={s.fact}><span className={s.factValue}>{pct(site.lossPct, 1)}</span><span className={s.factLabel}>below expected</span></div>
             <div className={s.fact}><span className={s.factValue}>{site.inrLostPerDay >= 1 ? inr(site.inrLostPerDay) : "₹0"}</span><span className={s.factLabel}>a day, if left</span></div>
             <div className={s.fact}><span className={s.factValue}>{site.confidence}%</span><span className={s.factLabel}>sure</span></div>
-            <div className={s.fact}><span className={s.factValue}>{kwh(site.kwhToday)}</span><span className={s.factLabel}>made {label.toLowerCase()}</span></div>
+            <div className={s.fact}><span className={s.factValue}>{kwh(site.kwhToday)}</span><span className={s.factLabel}>made {onDay}</span></div>
           </div>
         </div>
         <div>
@@ -60,7 +76,7 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
 
       <section className={s.panel}>
         <div className={s.panelHead}>
-          <h2>Where {label.toLowerCase()}&apos;s energy went</h2>
+          <h2>{relative ? `Where ${label.toLowerCase()}’s energy went` : `Where the energy went on ${label}`}</h2>
           <p>Bottom band: what the panels made. Above it, what they should have made but didn&apos;t, by cause. Top: what a clear sky would have added.</p>
         </div>
         <LossRiver data={site.river} totals={site.riverTotalsKwh} unit={site.unit} tariff={site.tariff} />
@@ -72,7 +88,7 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
           <IvFingerprint sweep={site.sweep} baseline={site.baseline} />
         </div>
         <div>
-          <div className={s.panelHead}><h2>Sun clock, last 14 days</h2></div>
+          <div className={s.panelHead}><h2>Sun clock, 14 days to {label === "Today" ? "today" : label}</h2></div>
           <SunClock cells={site.sunClock} dayLabels={dayLabels} />
         </div>
       </section>
@@ -80,7 +96,7 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
       {site.ivHistory && site.ivHistory.length > 1 && (
         <section className={s.panel}>
           <div className={s.panelHead}>
-            <h2>I–V history, last {site.ivHistory.length} days</h2>
+            <h2>I–V history, {site.ivHistory.length} days to {label === "Today" ? "today" : label}</h2>
             <p>One sweep a day, side by side. Dust lowers the whole edge, a shadow cuts a step, a bad connector softens the knee. Drag to turn it.</p>
           </div>
           <IvHistory days={site.ivHistory} />

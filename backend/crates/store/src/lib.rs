@@ -29,6 +29,7 @@ pub(crate) struct Prepared {
     pub readings_day: PreparedStatement,
     pub insert_sweep: PreparedStatement,
     pub sweeps_month: PreparedStatement,
+    pub sweeps_range: PreparedStatement,
     pub insert_event: PreparedStatement,
     pub events_month: PreparedStatement,
     pub upsert_rollup: PreparedStatement,

@@ -356,7 +356,11 @@ impl Dock {
             return 1.0;
         }
         let mut r = Rng::new(&format!("{}{}", self.site.id, self.day(t)));
-        let ph = [r.next() * std::f64::consts::TAU, r.next() * std::f64::consts::TAU, r.next() * std::f64::consts::TAU];
+        let ph = [
+            r.next() * std::f64::consts::TAU,
+            r.next() * std::f64::consts::TAU,
+            r.next() * std::f64::consts::TAU,
+        ];
         let fr = [0.9 + r.next(), 2.3 + r.next() * 2.0, 5.0 + r.next() * 4.0];
         let h = self.hour(t);
         let mut s = 0.0;
