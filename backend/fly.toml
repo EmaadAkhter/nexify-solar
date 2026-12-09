@@ -1,7 +1,7 @@
 # Fly.io app for the Nexify backend (API + workers + simulator + NATS).
 # First time:  fly launch --no-deploy --copy-config   then see README "Deploy".
 app = "nexify-api"            # must be unique on Fly: change it if taken
-primary_region = "bom"        # Mumbai, closest to the docks
+primary_region = "sin"        # Singapore: closest Fly region to India (Fly has no Mumbai)
 
 [build]
   dockerfile = "Dockerfile.fly"

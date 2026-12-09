@@ -30,7 +30,7 @@ Do the steps in this order: the database URL goes into Fly, and the Fly URL goes
    ```
    cd backend
    fly launch --no-deploy --copy-config      # keeps fly.toml; pick a unique app name if asked
-   fly volumes create nexify_data --size 1 --region bom
+   fly volumes create nexify_data --size 1 --region sin
    fly secrets set \
      DATABASE_URL='postgresql://USER:PASSWORD@xxx.cockroachlabs.cloud:26257/defaultdb?sslmode=verify-full' \
      DEVICE_MASTER_KEY=$(openssl rand -hex 32) \
@@ -46,7 +46,7 @@ Do the steps in this order: the database URL goes into Fly, and the Fly URL goes
    On the first start the simulator writes 14 days of history for the ten demo sites; that takes a few minutes.
 
 What's in `fly.toml`: one `shared-cpu-1x` machine with 512 MB, never stopped (the workers and
-simulator run all the time), region `bom` (Mumbai). The simulator samples every 30 s and rollups are
+simulator run all the time), region `sin` (Singapore, the closest Fly region; the database stays in Mumbai). The simulator samples every 30 s and rollups are
 written every 15 s, to stay well inside the database's free request units. To turn the demo docks
 off, set `SIMULATOR = "off"` in `fly.toml` and `fly deploy`.
 
