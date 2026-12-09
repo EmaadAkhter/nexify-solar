@@ -44,12 +44,92 @@ def day_of_readings(t_end, hours=6, step=10):
         t += step
     return out
 
+def mock_providers(port):
+    """A fake Resend and Twilio that remembers what it was asked to send."""
+    import threading, urllib.parse
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    got = []
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_POST(self):
+            raw = self.rfile.read(int(self.headers.get("content-length") or 0)).decode()
+            if self.path == "/emails":
+                b = json.loads(raw); msg = {"channel": "email", "to": b["to"][0], "text": b["subject"] + "\n" + b["text"]}
+            else:
+                f = dict(urllib.parse.parse_qsl(raw)); to = f["To"]
+                msg = {"channel": "whatsapp" if to.startswith("whatsapp:") else "sms", "to": to.removeprefix("whatsapp:"), "text": f["Body"]}
+            fail = msg["to"].endswith("9999")
+            got.append(msg)
+            self.send_response(400 if fail else 201); self.send_header("content-type", "application/json"); self.end_headers()
+            self.wfile.write(b'{"message":"bad number"}' if fail else b'{"id":"x"}')
+    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return got
+
+def wait_for(got, n, secs=15):
+    for _ in range(secs * 4):
+        if len(got) >= n:
+            return
+        time.sleep(0.25)
+
+def alerts_test(api, console, dev, key, site, port):
+    got = mock_providers(port)
+    s, r = call(api, "GET", "/v1/org/alerts", headers=console)
+    print("alerts", s, r["channels"]); assert s == 200 and all(r["channels"].values()), "start the API with the mock URLs and keys"
+    base = {"emailOn": True, "emailMembers": False, "emails": ["ops@example.com"], "smsOn": True, "whatsappOn": True, "includeSimulated": False}
+    s, r = call(api, "PATCH", "/v1/org/alerts", {**base, "phones": ["98123"]}, console)
+    print("bad phone ->", s, r); assert s == 400
+    s, r = call(api, "PATCH", "/v1/org/alerts", {**base, "phones": []}, console)
+    print("sms without a number ->", s); assert s == 400
+    s, r = call(api, "PATCH", "/v1/org/alerts", {**base, "phones": ["+919800000001", "+919800009999"], "by": "sim"}, console)
+    print("save alerts", s); assert s == 200 and r["settings"]["phones"] == ["+919800000001", "+919800009999"]
+
+    s, r = call(api, "POST", "/v1/org/alerts/test", {"by": "sim"}, console)
+    st = sorted((d["channel"], d["status"]) for d in r["deliveries"])
+    print("test alert", s, st)
+    assert s == 200 and st == [("email", "sent"), ("sms", "failed"), ("sms", "sent"), ("whatsapp", "failed"), ("whatsapp", "sent")]
+    assert any(m["channel"] == "email" and "test" in m["text"].lower() for m in got)
+    got.clear()
+
+    t = int(time.time())
+    wiring = {"k": "e", "t": t, "type": "verdict", "data": {"from": "healthy", "to": "wiring", "reason": "Output dropped 40% at full sun; reference cells normal."}}
+    old_shade = {"k": "e", "t": t - 3 * 3600, "type": "verdict", "data": {"from": "healthy", "to": "shade", "reason": "Afternoon loss."}}
+    dust = {"k": "e", "t": t + 1, "type": "verdict", "data": {"from": "healthy", "to": "dust", "reason": "Twin cell low."}}
+    s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": "2.0.0-sim", "items": [wiring, old_shade, dust]})
+    assert s == 200
+    wait_for(got, 5)
+    time.sleep(2)  # nothing else should arrive
+    print("wiring alert", sorted((m["channel"], m["to"]) for m in got))
+    assert len(got) == 5 and all("wiring" in m["text"].lower() for m in got), got
+    assert "Send a technician" in next(m["text"] for m in got if m["channel"] == "email")
+
+    # Same event again: the case is already open, nobody hears twice.
+    got.clear()
+    s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": "2.0.0-sim", "items": [{**wiring, "t": t + 5}]})
+    time.sleep(3)
+    print("repeat ->", len(got)); assert got == []
+
+    # A clean that did not help.
+    s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": "2.0.0-sim", "items": [
+        {"k": "e", "t": t + 10, "type": "clean_start", "data": {"trigger": "auto_dust", "pr": 0.8}},
+        {"k": "e", "t": t + 250, "type": "recovery", "data": {"pre_pr": 0.8, "post_pr": 0.81, "recovered": False}}]})
+    wait_for(got, 5)
+    print("revised alert", len(got)); assert len(got) == 5 and all("did not" in m["text"] for m in got)
+
+    s, r = call(api, "GET", "/v1/org/alerts", headers=console)
+    print("log", len(r["log"]), r["log"][0]["status"]); assert len(r["log"]) >= 15
+    s, _ = call(api, "PATCH", "/v1/org/alerts", {"emailOn": True, "emailMembers": True, "emails": [], "smsOn": False, "whatsappOn": False, "phones": []}, console)
+    assert s == 200
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--api", default="http://localhost:8080")
     ap.add_argument("--provision-token", default="prov")
     ap.add_argument("--console-token", default="console")
     ap.add_argument("--device", default="dock-sim%04d" % random.randint(0, 9999))
+    ap.add_argument("--mock-port", type=int, default=0,
+                    help="run a fake Resend/Twilio here and test alerts (start the API with "
+                         "RESEND_API_URL/TWILIO_API_URL=http://127.0.0.1:PORT and any keys)")
     a = ap.parse_args()
     api, dev = a.api.rstrip("/"), a.device
 
@@ -180,6 +260,9 @@ def main():
     s, r = call(api, "POST", f"/v1/devices/{dev}/firmware", {"version": ver}, console)
     print("roll out same version ->", s); assert s == 400
     s, _ = call(api, "DELETE", f"/v1/firmware/dock/{ver}", headers=prov); assert s == 200
+
+    if a.mock_port:
+        alerts_test(api, console, dev, key, site, a.mock_port)
 
     # Remove the device: it leaves the site and can be claimed again.
     s, r = call(api, "DELETE", f"/v1/devices/{dev}", headers=console)

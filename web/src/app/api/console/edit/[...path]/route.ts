@@ -17,6 +17,9 @@ const ALLOWED: { method: string; re: RegExp }[] = [
   { method: "GET", re: /^firmware$/ },
   { method: "POST", re: new RegExp(`^devices/${SEG}/firmware$`) },
   { method: "DELETE", re: new RegExp(`^devices/${SEG}/firmware$`) },
+  { method: "GET", re: /^org\/alerts$/ },
+  { method: "PATCH", re: /^org\/alerts$/ },
+  { method: "POST", re: /^org\/alerts\/test$/ },
 ];
 
 async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }) {

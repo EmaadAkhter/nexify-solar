@@ -444,3 +444,16 @@ a.row:focus-visible { outline-offset: -3px; }
 .fwStatus[data-status="failed"], .fwStatus[data-status="rolled_back"] { border-color: var(--c-wiring); }
 .fwSelect { min-width: 110px; }
 .fwSha { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--ink-3); }
+
+/* ---- Alerts ---------------------------------------------------------------- */
+.alertGroup { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; }
+.alertGroup legend { color: var(--ink-2); font-weight: 700; font-size: 15px; margin-bottom: 4px; padding: 0; }
+.alertGroup:disabled { opacity: 0.85; }
+.alertCheck { display: flex; gap: 10px; align-items: center; font-size: 15px; min-height: 32px; }
+.alertCheck input { width: 18px; height: 18px; accent-color: var(--sun); flex: none; }
+.alertText {
+  font: inherit; font-size: 16px; color: var(--ink); background: var(--deep, var(--paper-2));
+  border: 1px solid var(--card-line, var(--line)); border-radius: var(--radius); padding: 11px 12px; resize: vertical; width: 100%;
+}
+.alertText:focus-visible { outline: 2px solid var(--sun); outline-offset: 1px; }
+.alertText:disabled { opacity: 0.55; }

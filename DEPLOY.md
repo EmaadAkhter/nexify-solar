@@ -101,6 +101,41 @@ The first time after this change: sign up, open **Team**, and enter the old
 `CONSOLE_PASSWORD` under **Nexify team** to become an owner of `CONSOLE_ORG` (the org with
 the demo sites and any docks claimed before accounts). No new secrets or env vars are needed.
 
+## Alerts: email, SMS, WhatsApp
+
+The console's **Alerts** page sets who hears about a site that needs a person (wiring, new
+shade, a faulty reference cell, a stopped robot, a clean that did not help; never dust). By
+default every owner and admin is emailed. Each channel needs its provider's keys on the
+backend; without them the channel is saved but skipped, and the page says so.
+
+| Env var | What |
+|---|---|
+| `RESEND_API_KEY` | [Resend](https://resend.com) API key for email (free tier: 3,000 a month). |
+| `ALERT_EMAIL_FROM` | Sender, e.g. `Nexify <alerts@yourdomain.com>` on a domain verified in Resend. Without a domain, Resend's `onboarding@resend.dev` only delivers to your own Resend address. |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | [Twilio](https://www.twilio.com) account, for SMS and WhatsApp. |
+| `TWILIO_SMS_FROM` | A Twilio number that can send SMS to your country (`+1…`). |
+| `TWILIO_WHATSAPP_FROM` | A WhatsApp sender in Twilio, e.g. the sandbox `+14155238886`. |
+
+WhatsApp note: free-form messages only reach a number that messaged your sender in the last
+24 hours (with the sandbox, each phone first sends the sandbox's `join …` code). For real use,
+register a WhatsApp sender in Twilio and get a message template approved. Use **Send a test
+alert** on the Alerts page after adding keys; each delivery's result shows there and in the log.
+
+## Firmware updates over Wi-Fi
+
+From 0.3.0 the dock firmware has two app slots, so it can update itself. The partition table
+changed, so flash each dock **once more over USB** (`pio run -t upload` in `firmware/dock`);
+after that, updates go over Wi-Fi:
+
+```
+cd firmware/dock && pio run          # bump FW_VERSION in src/version.h first
+python3 ../../backend/scripts/release_fw.py --api https://YOUR-API --token PROVISION_TOKEN --notes "What changed"
+```
+
+Then open **Firmware** in the console and press Update (one dock or all). The dock fetches the
+build on its next upload while the robot is parked, checks its SHA-256, restarts on it, and goes
+back to the old build by itself if the new one cannot reach the cloud within 15 minutes.
+
 ## Updating
 
 - Backend: `cd backend && fly deploy`. Migrations run on start and are safe to repeat.

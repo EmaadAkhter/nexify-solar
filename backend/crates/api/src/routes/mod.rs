@@ -1,4 +1,5 @@
 mod accounts;
+mod alerts;
 mod edit;
 mod firmware;
 mod ingest;
@@ -58,6 +59,8 @@ pub fn router(app: AppState) -> Router {
             "/v1/devices/{id}/commands/{cmd}/cancel",
             post(edit::cancel_command),
         )
+        .route("/v1/org/alerts", get(alerts::get).patch(alerts::save))
+        .route("/v1/org/alerts/test", post(alerts::test))
         .route("/v1/firmware", get(firmware::list))
         .route(
             "/v1/firmware/{kind}/{version}",
