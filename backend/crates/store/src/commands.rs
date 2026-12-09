@@ -10,13 +10,17 @@ use chrono::Utc;
 
 pub const COMMAND_TTL_S: i64 = 15 * 60;
 pub const COMMAND_KINDS: [&str; 2] = ["clean", "stop"];
-const COLS: &str = "device_id, cmd_id, kind, status, created_at, created_by, sent_at, done_at, result";
+const COLS: &str =
+    "device_id, cmd_id, kind, status, created_at, created_by, sent_at, done_at, result";
 
 /// A time-based uuid for now, with a random node.
 pub fn new_timeuuid() -> uuid::Uuid {
     let r = uuid::Uuid::new_v4();
     let b = r.as_bytes();
-    uuid::Uuid::new_v1(uuid::Timestamp::now(uuid::NoContext), &[b[0], b[1], b[2], b[3], b[4], b[5]])
+    uuid::Uuid::new_v1(
+        uuid::Timestamp::now(uuid::NoContext),
+        &[b[0], b[1], b[2], b[3], b[4], b[5]],
+    )
 }
 
 impl Store {
@@ -45,7 +49,13 @@ impl Store {
         .await?)
     }
 
-    pub async fn command_done(&self, device_id: &str, id: uuid::Uuid, status: &str, result: &str) -> Result<()> {
+    pub async fn command_done(
+        &self,
+        device_id: &str,
+        id: uuid::Uuid,
+        status: &str,
+        result: &str,
+    ) -> Result<()> {
         sqlx::query("UPDATE commands SET status = $1, done_at = now(), result = $2 WHERE device_id = $3 AND cmd_id = $4")
             .bind(status)
             .bind(result)

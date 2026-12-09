@@ -129,7 +129,5 @@ async fn record_command(ctx: &Ctx, dock: &str, e: &domain::DeviceEvent) -> Resul
         _ => return Ok(()),
     };
     let result: String = s("result").chars().take(200).collect();
-    ctx.store
-        .command_done(dock, id, status, &result)
-        .await
+    ctx.store.command_done(dock, id, status, &result).await
 }

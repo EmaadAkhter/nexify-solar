@@ -44,7 +44,12 @@ impl Store {
     }
 
     /// Readings in [t0, t1), oldest first.
-    pub async fn readings(&self, device_id: &str, t0: i64, t1: i64) -> Result<Vec<domain::Reading>> {
+    pub async fn readings(
+        &self,
+        device_id: &str,
+        t0: i64,
+        t1: i64,
+    ) -> Result<Vec<domain::Reading>> {
         let rows: Vec<ReadingRow> = sqlx::query_as(&format!(
             "SELECT {READING_COLS} FROM readings WHERE device_id = $1 AND ts >= $2 AND ts < $3 ORDER BY ts"
         ))
@@ -83,13 +88,25 @@ impl Store {
     }
 
     /// Newest sweeps first, from the last `months` × 31 days.
-    pub async fn recent_sweeps(&self, device_id: &str, limit: i32, months: i64) -> Result<Vec<domain::Sweep>> {
+    pub async fn recent_sweeps(
+        &self,
+        device_id: &str,
+        limit: i32,
+        months: i64,
+    ) -> Result<Vec<domain::Sweep>> {
         let since = domain::time::now() - months * 31 * 86400;
-        self.sweeps_between(device_id, since, domain::time::now() + 1, limit).await
+        self.sweeps_between(device_id, since, domain::time::now() + 1, limit)
+            .await
     }
 
     /// Sweeps in [t0, t1), newest first, at most `limit`.
-    pub async fn sweeps_between(&self, device_id: &str, t0: i64, t1: i64, limit: i32) -> Result<Vec<domain::Sweep>> {
+    pub async fn sweeps_between(
+        &self,
+        device_id: &str,
+        t0: i64,
+        t1: i64,
+        limit: i32,
+    ) -> Result<Vec<domain::Sweep>> {
         let rows: Vec<SweepRow> = sqlx::query_as(&format!(
             "SELECT {SWEEP_COLS} FROM sweeps WHERE device_id = $1 AND ts >= $2 AND ts < $3 ORDER BY ts DESC LIMIT $4"
         ))
@@ -104,14 +121,16 @@ impl Store {
 
     pub async fn insert_event(&self, device_id: &str, e: &domain::DeviceEvent) -> Result<()> {
         // A uuid built from the event keeps re-delivery idempotent.
-        sqlx::query("UPSERT INTO events (device_id, ts, event_id, type, data) VALUES ($1, $2, $3, $4, $5)")
-            .bind(device_id)
-            .bind(ts(e.t))
-            .bind(event_uuid(device_id, e))
-            .bind(&e.kind)
-            .bind(e.data.to_string())
-            .execute(&self.db)
-            .await?;
+        sqlx::query(
+            "UPSERT INTO events (device_id, ts, event_id, type, data) VALUES ($1, $2, $3, $4, $5)",
+        )
+        .bind(device_id)
+        .bind(ts(e.t))
+        .bind(event_uuid(device_id, e))
+        .bind(&e.kind)
+        .bind(e.data.to_string())
+        .execute(&self.db)
+        .await?;
         Ok(())
     }
 
@@ -161,13 +180,15 @@ impl Store {
     }
 
     pub async fn upsert_loss_hour(&self, r: &LossHourRow) -> Result<()> {
-        sqlx::query("UPSERT INTO loss_hourly (device_id, hour, n, loss_sum) VALUES ($1, $2, $3, $4)")
-            .bind(&r.device_id)
-            .bind(r.hour)
-            .bind(r.n)
-            .bind(r.loss_sum)
-            .execute(&self.db)
-            .await?;
+        sqlx::query(
+            "UPSERT INTO loss_hourly (device_id, hour, n, loss_sum) VALUES ($1, $2, $3, $4)",
+        )
+        .bind(&r.device_id)
+        .bind(r.hour)
+        .bind(r.n)
+        .bind(r.loss_sum)
+        .execute(&self.db)
+        .await?;
         Ok(())
     }
 
@@ -206,10 +227,12 @@ impl Store {
     }
 
     pub async fn state(&self, device_id: &str) -> Result<Option<DeviceStateRow>> {
-        Ok(sqlx::query_as(&format!("SELECT {STATE_COLS} FROM device_state WHERE device_id = $1"))
-            .bind(device_id)
-            .fetch_optional(&self.db)
-            .await?)
+        Ok(sqlx::query_as(&format!(
+            "SELECT {STATE_COLS} FROM device_state WHERE device_id = $1"
+        ))
+        .bind(device_id)
+        .fetch_optional(&self.db)
+        .await?)
     }
 
     pub async fn upsert_attachment(&self, r: &AttachmentRow) -> Result<()> {

@@ -77,9 +77,12 @@ impl Store {
         for f in files {
             let text = std::fs::read_to_string(&f)?;
             for stmt in split_sql(&text) {
-                sqlx::raw_sql(&stmt).execute(&self.db).await.with_context(|| {
-                    format!("{}: {}", f.display(), stmt.lines().next().unwrap_or(""))
-                })?;
+                sqlx::raw_sql(&stmt)
+                    .execute(&self.db)
+                    .await
+                    .with_context(|| {
+                        format!("{}: {}", f.display(), stmt.lines().next().unwrap_or(""))
+                    })?;
             }
             tracing::info!(file = %f.display(), "migration applied");
         }

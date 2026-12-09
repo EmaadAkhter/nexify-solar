@@ -36,10 +36,12 @@ impl Store {
     }
 
     pub async fn device(&self, device_id: &str) -> Result<Option<DeviceRow>> {
-        Ok(sqlx::query_as(&format!("SELECT {DEVICE_COLS} FROM devices WHERE device_id = $1"))
-            .bind(device_id)
-            .fetch_optional(&self.db)
-            .await?)
+        Ok(sqlx::query_as(&format!(
+            "SELECT {DEVICE_COLS} FROM devices WHERE device_id = $1"
+        ))
+        .bind(device_id)
+        .fetch_optional(&self.db)
+        .await?)
     }
 
     pub async fn set_fw(&self, device_id: &str, fw: &str) -> Result<()> {
@@ -54,7 +56,13 @@ impl Store {
     /// Bind a device to an org and site. A conditional update (only while
     /// unclaimed) in one serializable statement, so two people typing the
     /// same code cannot both win.
-    pub async fn claim_device(&self, device_id: &str, org_id: &str, site_id: &str, name: &str) -> Result<ClaimResult> {
+    pub async fn claim_device(
+        &self,
+        device_id: &str,
+        org_id: &str,
+        site_id: &str,
+        name: &str,
+    ) -> Result<ClaimResult> {
         let r = sqlx::query(
             "UPDATE devices SET org_id = $1, site_id = $2, name = $3, claimed_at = now() \
              WHERE device_id = $4 AND org_id IS NULL",
@@ -75,10 +83,12 @@ impl Store {
     }
 
     pub async fn site_devices(&self, site_id: &str) -> Result<Vec<SiteDeviceRow>> {
-        Ok(sqlx::query_as("SELECT device_id, kind, name FROM devices WHERE site_id = $1 ORDER BY device_id")
-            .bind(site_id)
-            .fetch_all(&self.db)
-            .await?)
+        Ok(sqlx::query_as(
+            "SELECT device_id, kind, name FROM devices WHERE site_id = $1 ORDER BY device_id",
+        )
+        .bind(site_id)
+        .fetch_all(&self.db)
+        .await?)
     }
 
     /// Store a fresh claim code. Returns false on the (rare) collision with
@@ -128,19 +138,22 @@ impl Store {
     }
 
     pub async fn token_org(&self, token: &str) -> Result<Option<String>> {
-        let r: Option<(String,)> = sqlx::query_as("SELECT org_id FROM api_tokens WHERE token_hash = $1")
-            .bind(domain::auth::sha256_hex(token))
-            .fetch_optional(&self.db)
-            .await?;
+        let r: Option<(String,)> =
+            sqlx::query_as("SELECT org_id FROM api_tokens WHERE token_hash = $1")
+                .bind(domain::auth::sha256_hex(token))
+                .fetch_optional(&self.db)
+                .await?;
         Ok(r.map(|r| r.0))
     }
 
     pub async fn ensure_org(&self, org_id: &str, name: &str) -> Result<()> {
-        sqlx::query("INSERT INTO orgs (org_id, name) VALUES ($1, $2) ON CONFLICT (org_id) DO NOTHING")
-            .bind(org_id)
-            .bind(name)
-            .execute(&self.db)
-            .await?;
+        sqlx::query(
+            "INSERT INTO orgs (org_id, name) VALUES ($1, $2) ON CONFLICT (org_id) DO NOTHING",
+        )
+        .bind(org_id)
+        .bind(name)
+        .execute(&self.db)
+        .await?;
         Ok(())
     }
 
@@ -166,17 +179,21 @@ impl Store {
     }
 
     pub async fn site(&self, site_id: &str) -> Result<Option<SiteRow>> {
-        Ok(sqlx::query_as(&format!("SELECT {SITE_COLS} FROM sites WHERE site_id = $1"))
-            .bind(site_id)
-            .fetch_optional(&self.db)
-            .await?)
+        Ok(
+            sqlx::query_as(&format!("SELECT {SITE_COLS} FROM sites WHERE site_id = $1"))
+                .bind(site_id)
+                .fetch_optional(&self.db)
+                .await?,
+        )
     }
 
     pub async fn sites(&self, org_id: &str) -> Result<Vec<SiteRow>> {
-        Ok(sqlx::query_as(&format!("SELECT {SITE_COLS} FROM sites WHERE org_id = $1 ORDER BY site_id"))
-            .bind(org_id)
-            .fetch_all(&self.db)
-            .await?)
+        Ok(sqlx::query_as(&format!(
+            "SELECT {SITE_COLS} FROM sites WHERE org_id = $1 ORDER BY site_id"
+        ))
+        .bind(org_id)
+        .fetch_all(&self.db)
+        .await?)
     }
 
     /// Write a case's machine-made columns. Acknowledgement and notes are
@@ -202,11 +219,13 @@ impl Store {
     }
 
     pub async fn case(&self, site_id: &str, case_id: uuid::Uuid) -> Result<Option<CaseRow>> {
-        Ok(sqlx::query_as(&format!("SELECT {CASE_COLS} FROM cases WHERE site_id = $1 AND case_id = $2"))
-            .bind(site_id)
-            .bind(case_id)
-            .fetch_optional(&self.db)
-            .await?)
+        Ok(sqlx::query_as(&format!(
+            "SELECT {CASE_COLS} FROM cases WHERE site_id = $1 AND case_id = $2"
+        ))
+        .bind(site_id)
+        .bind(case_id)
+        .fetch_optional(&self.db)
+        .await?)
     }
 
     /// Newest first.
@@ -221,23 +240,32 @@ impl Store {
     }
 
     pub async fn ack_case(&self, site_id: &str, case_id: uuid::Uuid, by: &str) -> Result<()> {
-        sqlx::query("UPDATE cases SET acked_at = now(), acked_by = $1 WHERE site_id = $2 AND case_id = $3")
-            .bind(by)
-            .bind(site_id)
-            .bind(case_id)
-            .execute(&self.db)
-            .await?;
+        sqlx::query(
+            "UPDATE cases SET acked_at = now(), acked_by = $1 WHERE site_id = $2 AND case_id = $3",
+        )
+        .bind(by)
+        .bind(site_id)
+        .bind(case_id)
+        .execute(&self.db)
+        .await?;
         Ok(())
     }
 
     /// Append a note (a JSON string) to a case; atomic, so two people can write at once.
-    pub async fn add_case_note(&self, site_id: &str, case_id: uuid::Uuid, note: &str) -> Result<()> {
-        sqlx::query("UPDATE cases SET notes = array_append(notes, $1) WHERE site_id = $2 AND case_id = $3")
-            .bind(note)
-            .bind(site_id)
-            .bind(case_id)
-            .execute(&self.db)
-            .await?;
+    pub async fn add_case_note(
+        &self,
+        site_id: &str,
+        case_id: uuid::Uuid,
+        note: &str,
+    ) -> Result<()> {
+        sqlx::query(
+            "UPDATE cases SET notes = array_append(notes, $1) WHERE site_id = $2 AND case_id = $3",
+        )
+        .bind(note)
+        .bind(site_id)
+        .bind(case_id)
+        .execute(&self.db)
+        .await?;
         Ok(())
     }
 
