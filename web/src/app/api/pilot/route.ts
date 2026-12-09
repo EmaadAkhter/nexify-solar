@@ -1,6 +1,8 @@
 // POST /api/pilot — the "Request a pilot" form.
 // Stores the request in Supabase when configured and emails it via Resend
-// when RESEND_API_KEY and PILOT_INBOX are set. Without either, it still
+// when RESEND_API_KEY and PILOT_INBOX are set, from PILOT_EMAIL_FROM (a
+// sender on a domain verified in Resend; without it, Resend's test sender,
+// which only reaches the Resend account's own address). Without either, it still
 // answers ok so the site can be demonstrated, and says where it went.
 import { NextResponse } from "next/server";
 import { db } from "@/lib/data";
@@ -24,7 +26,8 @@ export async function POST(req: Request) {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: "Nexify pilots <onboarding@resend.dev>", to: [process.env.PILOT_INBOX], reply_to: row.email,
+        from: process.env.PILOT_EMAIL_FROM || "Nexify pilots <onboarding@resend.dev>",
+        to: process.env.PILOT_INBOX.split(",").map((x) => x.trim()).filter(Boolean), reply_to: row.email,
         subject: `Pilot request: ${row.company || row.name}`,
         text: Object.entries(row).map(([k, v]) => `${k}: ${v ?? ""}`).join("\n"),
       }),
