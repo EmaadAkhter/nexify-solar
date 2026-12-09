@@ -83,8 +83,8 @@ export default async function Home() {
           </div>
           <figure className={s.shot}>
             <picture>
-              <source type="image/avif" srcSet="/media/console-fleet-800.avif 800w, /media/console-fleet-1400.avif 1400w" sizes="(min-width: 1240px) 1160px, 100vw" />
-              <img src="/media/console-fleet-800.webp" srcSet="/media/console-fleet-800.webp 800w, /media/console-fleet-1400.webp 1400w"
+              <source type="image/avif" srcSet="/media/console-fleet-v2-800.avif 800w, /media/console-fleet-v2-1400.avif 1400w" sizes="(min-width: 1240px) 1160px, 100vw" />
+              <img src="/media/console-fleet-v2-800.webp" srcSet="/media/console-fleet-v2-800.webp 800w, /media/console-fleet-v2-1400.webp 1400w"
                 sizes="(min-width: 1240px) 1160px, 100vw" width={1400} height={875} loading="lazy" decoding="async"
                 alt="The Nexify fleet console. Tiles show 10 sites, 4 needing attention, rupees lost a day and energy made today. Below, a table lists each site with its verdict (wiring, dust, shade, cloud or healthy), energy made, rupees lost per day and what happens next." />
             </picture>
