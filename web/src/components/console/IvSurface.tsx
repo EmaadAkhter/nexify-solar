@@ -74,7 +74,7 @@ function Surface({ grid, selected }: { grid: Grid; selected: number }) {
       {lines.map((lg, t) => (
         // @ts-expect-error: R3F's <line> is THREE.Line, not the SVG element
         <line key={t} geometry={lg}>
-          <lineBasicMaterial color={t === selected ? "#ffffff" : "#161411"} transparent opacity={t === selected ? 1 : 0.35} linewidth={1} />
+          <lineBasicMaterial color={t === selected ? "#f5f2eb" : "#181613"} transparent opacity={t === selected ? 1 : 0.35} linewidth={1} />
         </line>
       ))}
       {/* Floor and axes */}

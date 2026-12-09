@@ -50,8 +50,8 @@ export function CauseExplorer() {
             <div className={s.appBig}>3.1 kWh</div>
             <div className={s.appSub}>today, 9.7% lower than last week</div>
             <svg viewBox="0 0 200 70" className={s.appCurve} aria-hidden>
-              <path d="M0 66 C 30 60, 50 18, 100 12 S 170 60, 200 66" fill="none" stroke="#8f9bb3" strokeWidth="2" strokeDasharray="4 4" />
-              <path d="M0 66 C 30 62, 50 26, 100 21 S 170 61, 200 66" fill="none" stroke="#1c3478" strokeWidth="2.5" />
+              <path d="M0 66 C 30 60, 50 18, 100 12 S 170 60, 200 66" fill="none" stroke="#958d7f" strokeWidth="2" strokeDasharray="4 4" />
+              <path d="M0 66 C 30 62, 50 26, 100 21 S 170 61, 200 66" fill="none" stroke="#201e1b" strokeWidth="2.5" />
             </svg>
             <p className={s.appQ}>Dust? A cloudy week? A loose connector? It looks the same every time.</p>
           </div>

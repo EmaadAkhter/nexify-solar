@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   icons: { icon: "/icon.svg" },
 };
 
-export const viewport: Viewport = { themeColor: "#0b1531" };
+export const viewport: Viewport = { themeColor: "#201e1b" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Every page renders per request so it can carry the CSP nonce set in proxy.ts.

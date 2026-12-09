@@ -78,8 +78,8 @@
   /* Shape and depth */
   --radius: 3px;
   --chamfer: 10px;
-  --shadow-1: 0 1px 2px rgb(14 27 61 / 0.08), 0 8px 24px rgb(14 27 61 / 0.10);
-  --shadow-2: 0 2px 4px rgb(5 10 25 / 0.25), 0 24px 64px rgb(5 10 25 / 0.45);
+  --shadow-1: 0 1px 2px rgb(32 30 27 / 0.08), 0 8px 24px rgb(32 30 27 / 0.10);
+  --shadow-2: 0 2px 4px rgb(20 18 16 / 0.25), 0 24px 64px rgb(20 18 16 / 0.45);
   --tap: 44px;
   --maxw: 1200px;
 
@@ -92,17 +92,18 @@
 
 /* Dark (console): warm charcoal, same accent as the website. */
 .console {
-  --paper: #1c1a17;
-  --paper-2: #26231f;
-  --paper-3: #312d28;
-  --ink: #f3efe6;
-  --ink-2: #c4bcad;
+  /* Same charcoal family as the website's night tokens. */
+  --paper: #201e1b;
+  --paper-2: #2b2824;
+  --paper-3: #36322d;
+  --ink: #f5f2eb;
+  --ink-2: #c8c1b3;
   --ink-3: #a0988a;
   --line: #3a3630;
   --busbar: #4d4840;
   --sun: #f5b83a;
   --sun-ink: #f5b83a;
-  --c-cloud: #338ced;
+  --c-cloud: #4d9cf2;
   --c-dust: #d28e05;
   --c-shade: #9887ef;
   --c-wiring: #eb6263;

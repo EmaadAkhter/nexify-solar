@@ -37,15 +37,15 @@
   background: var(--night-2); border: 1px solid var(--night-line); border-left: 3px solid var(--sun-night);
   border-radius: var(--radius); font-size: var(--t-sm);
 }
-.readHead { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--on-night-2); }
+.readHead { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-sm); font-weight: 600; color: var(--on-night-2); }
 .readHead em { margin-left: auto; font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--sun-night); }
-.led { width: 8px; height: 8px; border-radius: 50%; background: #5cf0a8; box-shadow: 0 0 0 3px rgb(92 240 168 / 0.18); }
+.led { width: 8px; height: 8px; border-radius: 50%; background: #3cc48f; }
 .readout dl { margin: var(--s-3) 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
 .readout dt { color: var(--on-night-2); font-size: var(--t-xs); }
 .readout dd { margin: 0; font-weight: 600; }
 .readout dd b { color: var(--sun-night); }
 .verdict { margin-top: var(--s-3); font-size: 1.35rem; font-weight: 700; line-height: 1.15; }
-.readout[data-stage="4"] .verdict, .readout[data-stage="0"] .verdict { color: #5cf0a8; }
+.readout[data-stage="4"] .verdict, .readout[data-stage="0"] .verdict { color: #3cc48f; }
 .readout[data-stage="2"] .verdict, .readout[data-stage="3"] .verdict { color: var(--sun-night); }
 .note { margin-top: var(--s-1); color: var(--on-night-2); }
 
@@ -56,10 +56,10 @@
   .scrim {
     display: block; position: absolute; inset: 0; pointer-events: none;
     /* Solid night under the copy, fading out over the scene so text never sits on a busy image. */
-    background: linear-gradient(90deg, var(--night) 0%, rgb(32 30 27 / 0.92) 34%, rgb(32 30 27 / 0.35) 56%, transparent 70%);
+    background: linear-gradient(90deg, var(--night) 0%, rgb(32 30 27 / 0.96) 44%, rgb(32 30 27 / 0.5) 60%, transparent 74%);
   }
   .inner {
-    display: grid; grid-template-columns: minmax(0, 40rem) 1fr; align-items: end;
+    display: grid; grid-template-columns: minmax(0, 36rem) 1fr; align-items: end;
     min-height: clamp(640px, 92svh, 920px); padding-top: var(--s-9); padding-bottom: var(--s-8);
   }
   .copy { padding: 0; align-self: center; }

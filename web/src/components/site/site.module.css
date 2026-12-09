@@ -49,10 +49,10 @@
 .appQ { margin-top: var(--s-3); font-size: var(--t-sm); color: var(--ink-2); }
 .nxView { background: var(--night); color: var(--on-night); border-radius: var(--radius); padding: var(--s-4); flex: 1; }
 .nxVerdict { font-size: 1.5rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
-.nxVerdict[data-k="dust"] { color: #f0b840; }
-.nxVerdict[data-k="cloud"] { color: #8fc0f5; }
-.nxVerdict[data-k="wiring"] { color: #ff9a8c; }
-.nxVerdict[data-k="shade"] { color: #c4b7ff; }
+.nxVerdict[data-k="dust"] { color: #f5b83a; }
+.nxVerdict[data-k="cloud"] { color: #4d9cf2; }
+.nxVerdict[data-k="wiring"] { color: #eb6263; }
+.nxVerdict[data-k="shade"] { color: #9887ef; }
 .nxAction { margin-top: var(--s-2); font-size: var(--t-sm); }
 .layers { list-style: none; padding: 0; margin: var(--s-3) 0 0; display: flex; flex-direction: column; gap: var(--s-1); font-size: 0.875rem; }
 .layers li { display: flex; justify-content: space-between; gap: var(--s-2); border-top: 1px solid rgb(255 255 255 / 0.14); padding-top: var(--s-1); }

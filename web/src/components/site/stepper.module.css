@@ -30,14 +30,14 @@
 .wifi { fill: none; stroke: #c8c1b3; stroke-width: 3; stroke-linecap: round; }
 .wifiDot { fill: #c8c1b3; }
 .cross { stroke: #eb6263; stroke-width: 4; stroke-linecap: round; }
-.panel { fill: #1f3c8c; stroke: #a7b2c5; stroke-width: 2; }
+.panel { fill: #1f3c8c; stroke: #c8c1b3; stroke-width: 2; }
 .busbar { stroke: rgba(200, 210, 230, 0.45); stroke-width: 1; }
 .mote { fill: #d28e05; }
 .shadow { fill: #201e1b; opacity: 0.85; }
 .spark path { fill: #eb6263; }
-.dock { fill: #18295a; stroke: #5d574e; stroke-width: 2; }
+.dock { fill: #36322d; stroke: #5d574e; stroke-width: 2; }
 .cell { fill: #27459a; stroke: #f5b83a; stroke-width: 2; transition: fill 0.5s; }
-.dim { fill: #3a3a4a; }
+.dim { fill: #4a453e; }
 .coupon { fill: rgba(163, 176, 204, 0.25); stroke: #c8c1b3; stroke-width: 1.5; }
 .ir { stroke: #eb6263; stroke-width: 2; stroke-dasharray: 3 3; }
 .cap { fill: #c8c1b3; font-size: 11px; text-anchor: middle; font-family: var(--font); }
@@ -46,7 +46,7 @@
 .chip b { font-size: 16px; color: #f5f2eb; }
 .chip[data-stance="low"] { border-top-color: #eb6263; }
 .chip[data-stance="high"] { border-top-color: #f28e40; }
-.chip[data-stance="off"] { border-top-color: #6b7794; }
+.chip[data-stance="off"] { border-top-color: #857e72; }
 .chip[data-stance="ok"] { border-top-color: #3cc48f; }
 .verdict { margin-top: 16px; border-left: 5px solid var(--tone); padding: 4px 0 4px 16px; }
 .verdict b { font-size: 22px; }
