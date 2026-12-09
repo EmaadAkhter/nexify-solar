@@ -13,3 +13,8 @@
 .turn { display: inline-flex; gap: var(--s-2); margin-left: auto; }
 .turn :global(.btn) { min-width: var(--tap); padding: 0 var(--s-3); font-size: 1.125rem; }
 .caption { margin-top: var(--s-2); font-size: var(--t-xs); color: var(--ink-2); }
+
+/* Once the 3D is showing, the still under it must go: the canvas is transparent, and a
+   still from another angle or state would show through around the model. */
+.poster { transition: visibility 0s linear var(--dur-3); }
+.viewer[data-mode="live"] .poster { visibility: hidden; }

@@ -5,7 +5,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { DockModel, END, GROUND, PARK, initialState, type State } from "./model";
+import { DockModel, END, GROUND, PARK, StudioLight, initialState, type State } from "./model";
 
 export const LOOP_S = 16;
 
@@ -112,6 +112,7 @@ export default function HeroScene({ active = true, still, onTick, onSlow, onRead
         <boxGeometry args={[14, 0.56, 0.22]} />
         <meshStandardMaterial color="#7a7e88" roughness={0.9} />
       </mesh>
+      <StudioLight intensity={0.45} />
       <fog attach="fog" args={["#201e1b", 9, 20]} />
       {/* The driver mounts with the model, so the first frame it reports has the robot in it. */}
       <Suspense fallback={null}>
