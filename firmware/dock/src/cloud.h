@@ -17,6 +17,7 @@
 void cloudBegin();                 // Wi-Fi (setup portal if needed), NTP, LittleFS
 void cloudTick();                  // call from loop(); while the robot moves only a short poll for "stop"
 void cloudQueue(const String &jsonLine);   // one item: {"k":"r"|"s"|"e", ...}
+void cloudSaveQueue();             // write the RAM queue to flash (before a restart)
 bool cloudWifiUp();
 bool cloudTimeOk();
 bool cloudLastUploadOk();
@@ -28,4 +29,6 @@ void cloudStartPortal();           // console: re-open the Wi-Fi setup hotspot
 // Pairing with the web console: ask the API for a claim code (blocks up to
 // ~8 s; refuses while the robot moves). On failure `message` says why.
 bool cloudRequestClaimCode(String &code, String &url, uint16_t &expiresS, String &message);
-bool cloudClaimed();               // the API says this dock belongs to a site
+bool cloudClaimed();
+// POST to the API signed with the dock's key (used by mqtt.cpp to enroll).
+int cloudSignedPost(const char *path, const String &body, String *reply, uint16_t timeoutMs);               // the API says this dock belongs to a site

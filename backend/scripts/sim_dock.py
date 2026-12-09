@@ -44,12 +44,92 @@ def day_of_readings(t_end, hours=6, step=10):
         t += step
     return out
 
+def mock_providers(port):
+    """A fake Resend and Twilio that remembers what it was asked to send."""
+    import threading, urllib.parse
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    got = []
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_POST(self):
+            raw = self.rfile.read(int(self.headers.get("content-length") or 0)).decode()
+            if self.path == "/emails":
+                b = json.loads(raw); msg = {"channel": "email", "to": b["to"][0], "text": b["subject"] + "\n" + b["text"]}
+            else:
+                f = dict(urllib.parse.parse_qsl(raw)); to = f["To"]
+                msg = {"channel": "whatsapp" if to.startswith("whatsapp:") else "sms", "to": to.removeprefix("whatsapp:"), "text": f["Body"]}
+            fail = msg["to"].endswith("9999")
+            got.append(msg)
+            self.send_response(400 if fail else 201); self.send_header("content-type", "application/json"); self.end_headers()
+            self.wfile.write(b'{"message":"bad number"}' if fail else b'{"id":"x"}')
+    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return got
+
+def wait_for(got, n, secs=15):
+    for _ in range(secs * 4):
+        if len(got) >= n:
+            return
+        time.sleep(0.25)
+
+def alerts_test(api, console, dev, key, site, port):
+    got = mock_providers(port)
+    s, r = call(api, "GET", "/v1/org/alerts", headers=console)
+    print("alerts", s, r["channels"]); assert s == 200 and all(r["channels"].values()), "start the API with the mock URLs and keys"
+    base = {"emailOn": True, "emailMembers": False, "emails": ["ops@example.com"], "smsOn": True, "whatsappOn": True, "includeSimulated": False}
+    s, r = call(api, "PATCH", "/v1/org/alerts", {**base, "phones": ["98123"]}, console)
+    print("bad phone ->", s, r); assert s == 400
+    s, r = call(api, "PATCH", "/v1/org/alerts", {**base, "phones": []}, console)
+    print("sms without a number ->", s); assert s == 400
+    s, r = call(api, "PATCH", "/v1/org/alerts", {**base, "phones": ["+919800000001", "+919800009999"], "by": "sim"}, console)
+    print("save alerts", s); assert s == 200 and r["settings"]["phones"] == ["+919800000001", "+919800009999"]
+
+    s, r = call(api, "POST", "/v1/org/alerts/test", {"by": "sim"}, console)
+    st = sorted((d["channel"], d["status"]) for d in r["deliveries"])
+    print("test alert", s, st)
+    assert s == 200 and st == [("email", "sent"), ("sms", "failed"), ("sms", "sent"), ("whatsapp", "failed"), ("whatsapp", "sent")]
+    assert any(m["channel"] == "email" and "test" in m["text"].lower() for m in got)
+    got.clear()
+
+    t = int(time.time())
+    wiring = {"k": "e", "t": t, "type": "verdict", "data": {"from": "healthy", "to": "wiring", "reason": "Output dropped 40% at full sun; reference cells normal."}}
+    old_shade = {"k": "e", "t": t - 3 * 3600, "type": "verdict", "data": {"from": "healthy", "to": "shade", "reason": "Afternoon loss."}}
+    dust = {"k": "e", "t": t + 1, "type": "verdict", "data": {"from": "healthy", "to": "dust", "reason": "Twin cell low."}}
+    s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": "2.0.0-sim", "items": [wiring, old_shade, dust]})
+    assert s == 200
+    wait_for(got, 5)
+    time.sleep(2)  # nothing else should arrive
+    print("wiring alert", sorted((m["channel"], m["to"]) for m in got))
+    assert len(got) == 5 and all("wiring" in m["text"].lower() for m in got), got
+    assert "Send a technician" in next(m["text"] for m in got if m["channel"] == "email")
+
+    # Same event again: the case is already open, nobody hears twice.
+    got.clear()
+    s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": "2.0.0-sim", "items": [{**wiring, "t": t + 5}]})
+    time.sleep(3)
+    print("repeat ->", len(got)); assert got == []
+
+    # A clean that did not help.
+    s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": "2.0.0-sim", "items": [
+        {"k": "e", "t": t + 10, "type": "clean_start", "data": {"trigger": "auto_dust", "pr": 0.8}},
+        {"k": "e", "t": t + 250, "type": "recovery", "data": {"pre_pr": 0.8, "post_pr": 0.81, "recovered": False}}]})
+    wait_for(got, 5)
+    print("revised alert", len(got)); assert len(got) == 5 and all("did not" in m["text"] for m in got)
+
+    s, r = call(api, "GET", "/v1/org/alerts", headers=console)
+    print("log", len(r["log"]), r["log"][0]["status"]); assert len(r["log"]) >= 15
+    s, _ = call(api, "PATCH", "/v1/org/alerts", {"emailOn": True, "emailMembers": True, "emails": [], "smsOn": False, "whatsappOn": False, "phones": []}, console)
+    assert s == 200
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--api", default="http://localhost:8080")
     ap.add_argument("--provision-token", default="prov")
     ap.add_argument("--console-token", default="console")
     ap.add_argument("--device", default="dock-sim%04d" % random.randint(0, 9999))
+    ap.add_argument("--mock-port", type=int, default=0,
+                    help="run a fake Resend/Twilio here and test alerts (start the API with "
+                         "RESEND_API_URL/TWILIO_API_URL=http://127.0.0.1:PORT and any keys)")
     a = ap.parse_args()
     api, dev = a.api.rstrip("/"), a.device
 
@@ -138,6 +218,51 @@ def main():
     print("case", c0["acked"]["by"], c0["notes"][0]["text"]); assert c0["acked"]["by"] == "sim" and len(c0["notes"]) == 1
     s, r = call(api, "GET", f"/v1/sites/{site}?day=2001-01-01", headers=console)
     print("day out of range ->", s); assert s == 400
+
+    # Firmware update: upload a build, roll it out, the dock is offered it in
+    # its upload reply, downloads it (signed GET), installs and comes back on it.
+    ver = "9.%d.0" % random.randint(0, 99999)
+    image = bytes([0xE9]) + bytes(random.getrandbits(8) for _ in range(70000))
+    prov = {"authorization": "Bearer " + a.provision_token, "content-type": "application/octet-stream"}
+    s, r = call(api, "POST", f"/v1/firmware/dock/{ver}?notes=script", image, prov)
+    print("upload firmware", s); assert s == 200 and r["release"]["sha256"] == hashlib.sha256(image).hexdigest()
+    s, r = call(api, "POST", "/v1/firmware/dock/1.0.0", b"not an image" * 100, prov)
+    print("upload junk ->", s); assert s == 400
+    s, r = call(api, "POST", f"/v1/devices/{dev}/firmware", {"version": "0.0.1"}, console)
+    print("roll out missing build ->", s); assert s == 404
+    s, r = call(api, "POST", f"/v1/devices/{dev}/firmware", {"version": ver, "by": "sim"}, console)
+    print("roll out", s, r["rollout"]["status"]); assert s == 200 and r["rollout"]["status"] == "pending"
+    s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": "2.0.0-sim", "items": []})
+    print("upload reply ota", r["ota"]); assert r["ota"]["version"] == ver and r["ota"]["size"] == len(image)
+    ts = str(int(time.time()))
+    sig = hmac.new(key.encode(), f"{ts}.".encode(), hashlib.sha256).hexdigest()
+    req = urllib.request.Request(api + r["ota"]["path"], headers={"x-device-id": dev, "x-ts": ts, "x-sig": sig})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        got = resp.read(); sha_hdr = resp.headers["x-sha256"]
+    print("download", len(got)); assert got == image and sha_hdr == hashlib.sha256(image).hexdigest()
+    req = urllib.request.Request(api + r["ota"]["path"], headers={"x-device-id": dev, "x-ts": ts, "x-sig": "0" * 64})
+    try:
+        urllib.request.urlopen(req, timeout=30); assert False, "unsigned download must fail"
+    except urllib.error.HTTPError as e:
+        print("download bad signature ->", e.code); assert e.code == 401
+    t = int(time.time())
+    s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": ver, "items": [
+        {"k": "e", "t": t, "type": "ota", "data": {"version": ver, "status": "installed"}},
+        {"k": "e", "t": t + 1, "type": "boot", "data": {"reason": "ota"}}]})
+    assert s == 200 and r["ota"] is None
+    for _ in range(20):
+        time.sleep(0.5)
+        s, r = call(api, "GET", "/v1/firmware", headers=console)
+        ro = next(x for x in r["rollouts"] if x["deviceId"] == dev)
+        if ro["status"] == "done":
+            break
+    print("rollout status", ro["status"]); assert ro["status"] == "done"
+    s, r = call(api, "POST", f"/v1/devices/{dev}/firmware", {"version": ver}, console)
+    print("roll out same version ->", s); assert s == 400
+    s, _ = call(api, "DELETE", f"/v1/firmware/dock/{ver}", headers=prov); assert s == 200
+
+    if a.mock_port:
+        alerts_test(api, console, dev, key, site, a.mock_port)
 
     # Remove the device: it leaves the site and can be claimed again.
     s, r = call(api, "DELETE", f"/v1/devices/{dev}", headers=console)

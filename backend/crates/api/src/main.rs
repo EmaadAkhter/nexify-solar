@@ -10,6 +10,7 @@
 //! sample period), ROLLUP_FLUSH_MS (how often rollups are written).
 
 mod error;
+mod mqtt;
 mod routes;
 mod state;
 mod views;
@@ -42,7 +43,6 @@ async fn main() -> Result<()> {
             .context("ROLLUP_FLUSH_MS")?,
         simulator: matches!(env("SIMULATOR", "off").as_str(), "on" | "1" | "true"),
         sim_org: std::env::var("CONSOLE_ORG").ok().filter(|s| !s.is_empty()),
-        ..Default::default()
     });
 
     let store = store::Store::connect(&db_url, migrations.as_deref()).await?;
@@ -102,13 +102,25 @@ async fn main() -> Result<()> {
         store.put_member(&org, id, "owner").await?;
         tracing::info!(%email, %org, "demo account ready");
     }
-    let app = state::AppState::new(
+    let mut app = state::AppState::new(
         ctx,
         master.into_bytes(),
         std::env::var("PROVISION_TOKEN").ok(),
         env("CONSOLE_URL", "http://localhost:3000"),
         demo_email,
     );
+    // MQTT over TLS (optional): docks hold a connection to a broker; this
+    // bridge answers their uploads there and pushes console commands at once.
+    // ring, like sqlx and reqwest here: no C toolchain (aws-lc) in the build.
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    if let Some((m, events)) = mqtt::Mqtt::from_env()? {
+        tracing::info!(
+            broker = %m.url.host, certs = m.ca.is_some(), "mqtt bridge on"
+        );
+        app.mqtt = Some(std::sync::Arc::new(m));
+        tokio::spawn(mqtt::run(app.clone(), events));
+    }
     let bind = env("BIND", "0.0.0.0:8080");
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!(%bind, "listening");

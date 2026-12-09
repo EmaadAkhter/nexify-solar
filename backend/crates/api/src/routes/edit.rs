@@ -261,6 +261,10 @@ pub async fn post_command(
         .store()
         .queue_command(&id, &c.kind, &p.who(c.by))
         .await?;
+    // A dock on MQTT hears about it now instead of at its next upload.
+    if let Some(m) = &app.mqtt {
+        m.poke(&id).await;
+    }
     Ok(Json(json!({ "ok": true, "command": command_view(&row) })))
 }
 

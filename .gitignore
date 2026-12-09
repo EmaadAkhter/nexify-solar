@@ -10,3 +10,5 @@ out/
 .env.local
 *.log
 .DS_Store
+__pycache__/
+backend/deploy/mqtt/certs/

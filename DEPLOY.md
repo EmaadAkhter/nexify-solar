@@ -101,6 +101,74 @@ The first time after this change: sign up, open **Team**, and enter the old
 `CONSOLE_PASSWORD` under **Nexify team** to become an owner of `CONSOLE_ORG` (the org with
 the demo sites and any docks claimed before accounts). No new secrets or env vars are needed.
 
+## Alerts: email, SMS, WhatsApp
+
+The console's **Alerts** page sets who hears about a site that needs a person (wiring, new
+shade, a faulty reference cell, a stopped robot, a clean that did not help; never dust). By
+default every owner and admin is emailed. Each channel needs its provider's keys on the
+backend; without them the channel is saved but skipped, and the page says so.
+
+| Env var | What |
+|---|---|
+| `RESEND_API_KEY` | [Resend](https://resend.com) API key for email (free tier: 3,000 a month). |
+| `ALERT_EMAIL_FROM` | Sender, e.g. `Nexify <alerts@yourdomain.com>` on a domain verified in Resend. Without a domain, Resend's `onboarding@resend.dev` only delivers to your own Resend address. |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | [Twilio](https://www.twilio.com) account, for SMS and WhatsApp. |
+| `TWILIO_SMS_FROM` | A Twilio number that can send SMS to your country (`+1…`). |
+| `TWILIO_WHATSAPP_FROM` | A WhatsApp sender in Twilio, e.g. the sandbox `+14155238886`. |
+
+WhatsApp note: free-form messages only reach a number that messaged your sender in the last
+24 hours (with the sandbox, each phone first sends the sandbox's `join …` code). For real use,
+register a WhatsApp sender in Twilio and get a message template approved. Use **Send a test
+alert** on the Alerts page after adding keys; each delivery's result shows there and in the log.
+
+## Firmware updates over Wi-Fi
+
+From 0.3.0 the dock firmware has two app slots, so it can update itself. The partition table
+changed, so flash each dock **once more over USB** (`pio run -t upload` in `firmware/dock`);
+after that, updates go over Wi-Fi:
+
+```
+cd firmware/dock && pio run          # bump FW_VERSION in src/version.h first
+python3 ../../backend/scripts/release_fw.py --api https://YOUR-API --token PROVISION_TOKEN --notes "What changed"
+```
+
+Then open **Firmware** in the console and press Update (one dock or all). The dock fetches the
+build on its next upload while the robot is parked, checks its SHA-256, restarts on it, and goes
+back to the old build by itself if the new one cannot reach the cloud within 15 minutes.
+
+## MQTT over TLS (optional)
+
+Without it docks post to HTTPS every 30 s, which is all Render's free plan can host. With
+it, each dock keeps one TLS connection to an MQTT broker with **its own certificate**, so a
+console "Clean now" reaches it in about a second. HTTPS stays as the fallback.
+
+The broker is a separate small server (any VM with Docker; Render cannot host it, since it
+needs a raw TCP port). Mosquitto with mutual TLS is ready in `backend/docker-compose.yml`:
+
+```
+cd backend
+deploy/mqtt/make_certs.sh mqtt.yourdomain.com      # CA + broker certificate, in deploy/mqtt/certs/
+docker compose --profile mqtt up -d mosquitto       # port 8883, client certificates required
+```
+
+Then give the API (Render → Environment):
+
+| Env var | Value |
+|---|---|
+| `MQTT_URL` | `mqtts://mqtt.yourdomain.com:8883` |
+| `MQTT_CA_CERT` | `deploy/mqtt/certs/ca.crt`, with newlines written as `\n` (the script prints it) |
+| `MQTT_CA_KEY` | `deploy/mqtt/certs/ca.key`, the same way. Secret: it signs dock certificates. |
+
+How it works: the API connects out to the broker with a certificate it issues itself
+(`nexify-backend`). Each dock, on its next hourly check, makes a private key that never leaves
+it, sends a signing request to `POST /v1/device/mqtt` (HMAC-signed), and gets a two-year
+certificate with its device id as the name. The broker's ACL (`deploy/mqtt/acl`) lets a dock
+use only `nexify/<its id>/up` and `/down`, and the API still checks the HMAC on every upload.
+On the dock, `mqtt` on the serial console shows the link; `mqtt reset` drops its certificate.
+`python3 backend/scripts/mqtt_e2e.py --api … --broker host:8883` tests the whole path.
+
+Docks need firmware 0.4.0 or later for MQTT (an over-the-air update from 0.3.0 is enough).
+
 ## Updating
 
 - Backend: `cd backend && fly deploy`. Migrations run on start and are safe to repeat.

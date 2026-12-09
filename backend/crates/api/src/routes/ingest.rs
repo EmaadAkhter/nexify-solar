@@ -19,7 +19,16 @@ pub async fn ingest(
     body: Bytes,
 ) -> ApiResult<Json<serde_json::Value>> {
     let dev = app.auth_device(&headers, &body).await?;
-    let batch: UploadBatch = serde_json::from_slice(&body)
+    Ok(Json(process(&app, &dev, &body).await?))
+}
+
+/// Queue one authenticated upload and build the reply (HTTP and MQTT share it).
+pub async fn process(
+    app: &AppState,
+    dev: &store::DeviceRow,
+    body: &[u8],
+) -> ApiResult<serde_json::Value> {
+    let batch: UploadBatch = serde_json::from_slice(body)
         .map_err(|e| ApiError::bad(format!("Body is not a batch: {e}")))?;
     let (items, dropped) = batch.parse_items(MAX_ITEMS);
     let rx = domain::time::now();
@@ -58,10 +67,13 @@ pub async fn ingest(
             vec![]
         }
     };
-    Ok(Json(serde_json::json!({
+    // A firmware update waiting for this dock, if any (see routes/firmware.rs).
+    let ota = super::firmware::offer(app, dev, batch.fw.as_deref()).await;
+    Ok(serde_json::json!({
         "commands": commands,
+        "ota": ota,
         "ok": true, "readings": r, "sweeps": s, "events": e, "dropped": dropped, "duplicates": dupes,
         // The dock uses this to correct its clock if NTP is unreachable.
         "server_time": rx,
-    })))
+    }))
 }

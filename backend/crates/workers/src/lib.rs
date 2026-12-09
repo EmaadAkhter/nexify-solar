@@ -9,8 +9,11 @@
 //!                         rollup ◀──┘     15-min river, hourly loss, device state
 //!                            │  nexify.state.<dev>  ──▶ api SSE /v1/stream
 //!                         cases  ◀── telemetry.event.<dev>   case files per site
+//!                            │  nexify.alert.<dev>
+//!                         alerts ◀──┘     email / SMS / WhatsApp to the org
 //! ```
 
+pub mod alerts;
 pub mod bus;
 pub mod cases;
 pub mod rollup;
@@ -70,6 +73,7 @@ pub fn spawn_all(ctx: Ctx) {
     if ctx.settings.simulator {
         spawn_supervised("simulator", ctx.clone(), |c| Box::pin(sim::run(c)));
     }
+    spawn_supervised("alerts", ctx.clone(), |c| Box::pin(alerts::run(c)));
     spawn_supervised("cases", ctx, |c| Box::pin(cases::run(c)));
 }
 

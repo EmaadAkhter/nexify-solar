@@ -19,6 +19,10 @@ futures.workspace = true
 chrono.workspace = true
 async-nats.workspace = true
 bytes.workspace = true
+rumqttc.workspace = true
+rcgen.workspace = true
+rustls.workspace = true
+time = "0.3"
 tokio-stream = { version = "0.1", features = ["sync"] }
 
 uuid.workspace = true

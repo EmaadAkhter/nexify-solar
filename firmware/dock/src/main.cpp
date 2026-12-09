@@ -14,13 +14,16 @@
 #include "app.h"
 #include "console.h"
 #include "identity.h"
+#include "version.h"
+#include "ota.h"
 
 void setup() {
   outputsSafeBoot();
   Serial.begin(115200);
   delay(200);
-  Serial.println("\n=== Nexify dock firmware 0.2.0 ===");
+  Serial.println("\n=== Nexify dock firmware " FW_VERSION " ===");
 
+  otaBootCheck();                  // counts boots of a new, unconfirmed build; may roll back
   settingsLoad();
   identityBegin();
   Serial.printf("device id %s\n", identityId());
@@ -38,6 +41,7 @@ void setup() {
 void loop() {
   consolePoll();
   appLoop();
+  otaTick();
   watchdogFeed();
   delay(5);
 }

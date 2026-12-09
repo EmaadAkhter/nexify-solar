@@ -53,6 +53,9 @@ machine) + Vercel for the website. Step by step: [../DEPLOY.md](../DEPLOY.md).
 | `SIMULATOR` | `on`: ten simulated docks stream the demo sites into `CONSOLE_ORG` (see below). `off` (default) also hides them |
 | `SAMPLE_S` | seconds between simulated dock readings, default 10 (30 on Fly) |
 | `ROLLUP_FLUSH_MS` | how often rollups are written, default 3000 (15000 on Fly) |
+| `RESEND_API_KEY`, `ALERT_EMAIL_FROM` | email alerts through Resend (optional) |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM`, `TWILIO_WHATSAPP_FROM` | SMS and WhatsApp alerts through Twilio (optional) |
+| `MQTT_URL`, `MQTT_CA_CERT`, `MQTT_CA_KEY` | MQTT over TLS for docks (optional; see `DEPLOY.md`). Also `MQTT_DEVICE_URL`, `MQTT_SERVER_CA`, `MQTT_USERNAME`, `MQTT_PASSWORD` |
 
 ## How data flows
 
@@ -112,6 +115,13 @@ Claiming uses a lightweight transaction (Paxos), so two people typing the same c
 | `DELETE /v1/devices/{id}` | console token | take it off the site and org; data stays; it can be claimed again |
 | `GET`, `POST /v1/devices/{id}/commands` | console token | recent commands; queue `{kind: clean\|stop, by}` |
 | `POST /v1/devices/{id}/commands/{cmd}/cancel` | console token | cancel one the dock has not picked up |
+| `POST /v1/device/mqtt` | device, signed | `{csr}`: this dock's MQTT certificate, broker URL and topics |
+| `GET /v1/device/firmware/{version}` | device, signed | download a firmware image (OTA) |
+| `GET /v1/firmware` | console token | firmware builds, rollouts, each dock's version |
+| `POST /v1/firmware/{kind}/{version}` | bench, `PROVISION_TOKEN` | upload a build (`scripts/release_fw.py`) |
+| `POST`, `DELETE /v1/devices/{id}/firmware` | admin | start `{version}` / cancel an update |
+| `GET`, `PATCH /v1/org/alerts` | viewer / admin | who gets alerts on which channel, recent deliveries |
+| `POST /v1/org/alerts/test` | admin | send a test alert now |
 | `GET /v1/stream` | console token | Server-Sent Events: a `site` event with the site's fresh summary whenever one of its devices reports |
 
 ## Pairing, end to end
@@ -130,5 +140,8 @@ cargo test                                          # unit tests (domain, store,
 NEXIFY_TEST_DATABASE_URL=postgresql://root@127.0.0.1:26257/nexify?sslmode=disable \
   cargo test -p store --test live                   # against a real CockroachDB
 python3 scripts/sim_dock.py                         # whole pipeline against a running stack:
-                                                    # pairing, ingest, edits, Clean now, notes, removal
+                                                    # pairing, ingest, edits, Clean now, notes, OTA, removal
+python3 scripts/sim_dock.py --mock-port 9099        # plus alerts, with a fake Resend/Twilio on :9099
+                                                    # (start the API with RESEND_API_URL/TWILIO_API_URL there)
+python3 scripts/mqtt_e2e.py --broker localhost:8883 # MQTT over TLS through a real broker
 ```

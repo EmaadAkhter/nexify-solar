@@ -3,7 +3,9 @@
 //! No I/O lives here, so everything is unit-tested on the host.
 
 pub mod account;
+pub mod alert;
 pub mod auth;
+pub mod firmware;
 pub mod loss;
 pub mod model;
 pub mod subjects;

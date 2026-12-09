@@ -15,5 +15,6 @@ tracing.workspace = true
 futures.workspace = true
 chrono.workspace = true
 bytes.workspace = true
+reqwest.workspace = true
 
 uuid.workspace = true

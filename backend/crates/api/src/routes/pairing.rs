@@ -93,6 +93,8 @@ pub async fn whoami(
     Ok(Json(json!({
         "device_id": dev.device_id, "claimed": dev.org_id.is_some(), "site": site, "name": dev.name, "org": org,
         "server_time": domain::time::now(),
+        // The dock asks for an MQTT certificate when this is true (POST /v1/device/mqtt).
+        "mqtt": app.mqtt.as_ref().is_some_and(|m| m.ca.is_some()),
     })))
 }
 
@@ -234,4 +236,54 @@ pub async fn claim(
     Ok(Json(
         json!({ "ok": true, "deviceId": dev_id, "siteId": site_id }),
     ))
+}
+
+#[derive(serde::Deserialize, Default)]
+pub struct MqttReq {
+    /// PEM certificate signing request made on the dock. Without one the
+    /// server makes the key too (for bench tools; docks always send a CSR).
+    csr: Option<String>,
+}
+
+/// A dock's MQTT settings and its own client certificate (CN = device id).
+pub async fn mqtt_cert(
+    State(app): State<AppState>,
+    h: HeaderMap,
+    body: Bytes,
+) -> ApiResult<Json<Value>> {
+    let dev = app.auth_device(&h, &body).await?;
+    let Some(m) = app.mqtt.as_ref() else {
+        return Err(ApiError::not_found("MQTT is not set up on this server."));
+    };
+    let Some(ca) = m.ca.as_ref() else {
+        return Err(ApiError::not_found(
+            "This server has no MQTT certificate authority (MQTT_CA_CERT/MQTT_CA_KEY).",
+        ));
+    };
+    let req: MqttReq = if body.is_empty() || body.as_ref() == b"{}" {
+        MqttReq::default()
+    } else {
+        serde_json::from_slice(&body).map_err(|e| ApiError::bad(format!("Body: {e}")))?
+    };
+    let (cert, key) = match req.csr.as_deref() {
+        Some(csr) => (
+            ca.sign_csr(&dev.device_id, csr)
+                .map_err(|e| ApiError::bad(format!("CSR rejected: {e:#}")))?,
+            None,
+        ),
+        None => {
+            let (c, k) = ca.issue(&dev.device_id)?;
+            (c, Some(k))
+        }
+    };
+    tracing::info!(device = %dev.device_id, csr = req.csr.is_some(), "issued an MQTT certificate");
+    Ok(Json(json!({
+        "url": m.device_url,
+        "ca": m.server_ca,
+        "cert": cert,
+        "key": key,
+        "up": crate::mqtt::up(&dev.device_id),
+        "down": crate::mqtt::down(&dev.device_id),
+        "days": crate::mqtt::CERT_DAYS,
+    })))
 }

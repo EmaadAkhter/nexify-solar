@@ -23,6 +23,8 @@ pub struct AppState {
     sessions: Arc<RwLock<HashMap<String, CachedSession>>>,
     /// Failed sign-ins per email: (count, first failure). Limits guessing.
     pub failures: Arc<std::sync::Mutex<HashMap<String, (u32, Instant)>>>,
+    /// MQTT over TLS, when MQTT_URL is set (see mqtt.rs).
+    pub mqtt: Option<Arc<crate::mqtt::Mqtt>>,
 }
 
 /// A signed-in person and the orgs they belong to.
@@ -91,6 +93,7 @@ impl AppState {
             tokens: Default::default(),
             sessions: Default::default(),
             failures: Default::default(),
+            mqtt: None,
         }
     }
 
@@ -126,7 +129,25 @@ impl AppState {
     /// Authenticate a device request: HMAC signature (v2) or legacy key (v1).
     pub async fn auth_device(&self, h: &HeaderMap, body: &[u8]) -> ApiResult<store::DeviceRow> {
         let get = |k: &str| h.get(k).and_then(|v| v.to_str().ok()).unwrap_or("");
-        let id = get("x-device-id");
+        self.auth_signed(
+            get("x-device-id"),
+            get("x-ts"),
+            get("x-sig"),
+            get("x-device-key"),
+            body,
+        )
+        .await
+    }
+
+    /// The same check for a message that did not come over HTTP (MQTT).
+    pub async fn auth_signed(
+        &self,
+        id: &str,
+        ts: &str,
+        sig: &str,
+        legacy_key: &str,
+        body: &[u8],
+    ) -> ApiResult<store::DeviceRow> {
         if !domain::auth::valid_device_id(id) {
             return Err(ApiError::unauthorized("Missing or malformed x-device-id."));
         }
@@ -139,14 +160,13 @@ impl AppState {
             return Err(ApiError::unauthorized("This device has been revoked."));
         }
         let key = self.device_key(&dev);
-        let (sig, ts) = (get("x-sig"), get("x-ts"));
         if !sig.is_empty() {
             let ts: i64 = ts
                 .parse()
                 .map_err(|_| ApiError::unauthorized("Bad x-ts."))?;
             domain::auth::verify(&key, ts, body, sig, domain::time::now())
                 .map_err(|e| ApiError::unauthorized(format!("Signature rejected: {e}.")))?;
-        } else if !domain::auth::legacy_key_ok(&key, get("x-device-key")) {
+        } else if !domain::auth::legacy_key_ok(&key, legacy_key) {
             return Err(ApiError::unauthorized("Bad signature or key."));
         }
         Ok(dev)

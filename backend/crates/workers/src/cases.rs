@@ -201,9 +201,28 @@ async fn handle(ctx: &Ctx, dev: &str, e: &DeviceEvent) -> Result<()> {
             {
                 return Ok(());
             }
-            ctx.store
-                .put_case(&new_case(&cause, &title, vec![Step { t: tms, text: step }]))
-                .await?;
+            let row = new_case(
+                &cause,
+                &title,
+                vec![Step {
+                    t: tms,
+                    text: step.clone(),
+                }],
+            );
+            ctx.store.put_case(&row).await?;
+            if domain::alert::needs_person(&cause) {
+                let reason = if cause == "uncertain" {
+                    "robot"
+                } else {
+                    cause.as_str()
+                };
+                let title = if cause == "uncertain" {
+                    title
+                } else {
+                    capitalise(&title)
+                };
+                raise(ctx, dev, &row, reason, &title, &step, e.t).await?;
+            }
         }
         Effect::Step {
             text,
@@ -225,14 +244,67 @@ async fn handle(ctx: &Ctx, dev: &str, e: &DeviceEvent) -> Result<()> {
                 steps.push(Step { t: tms, text });
             }
             row.steps = Some(serde_json::to_string(&steps)?);
+            let was_open = row.outcome.as_deref() == Some("open");
             if let Some(outcome) = close {
                 row.outcome = Some(outcome.into());
             }
             ctx.store.put_case(&row).await?;
+            if was_open && close == Some("revised") {
+                let last = steps.last().map(|s| s.text.clone()).unwrap_or_default();
+                raise(
+                    ctx,
+                    dev,
+                    &row,
+                    "revised",
+                    "Cleaning did not bring the output back",
+                    &last,
+                    e.t,
+                )
+                .await?;
+            }
         }
         Effect::None => {}
     }
     Ok(())
+}
+
+fn capitalise(s: &str) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map(|f| f.to_uppercase().collect::<String>() + c.as_str())
+        .unwrap_or_default()
+}
+
+/// Tell the alerts worker a site needs a person. Old events (a replay) stay quiet.
+async fn raise(
+    ctx: &Ctx,
+    dev: &str,
+    case: &store::CaseRow,
+    reason: &str,
+    title: &str,
+    detail: &str,
+    t: i64,
+) -> Result<()> {
+    if chrono::Utc::now().timestamp() - t > domain::alert::FRESH_S {
+        return Ok(());
+    }
+    let a = domain::alert::Alert {
+        id: format!("{}:{reason}", case.case_id),
+        device_id: dev.to_owned(),
+        site_id: case.site_id.clone(),
+        case_id: case.case_id.to_string(),
+        reason: reason.to_owned(),
+        title: title.to_owned(),
+        detail: detail.to_owned(),
+        t,
+    };
+    ctx.bus
+        .publish(
+            domain::subjects::server_event("alert", dev),
+            Some(&a.id),
+            &a,
+        )
+        .await
 }
 
 #[cfg(test)]

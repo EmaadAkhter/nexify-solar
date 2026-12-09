@@ -29,7 +29,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
             </div>
           )}
         </div>
-        <ConsoleNav team={Boolean(v)} add={apiConfigured() && atLeast(role, "admin")} account={Boolean(v)} />
+        <ConsoleNav team={Boolean(v)} add={apiConfigured() && atLeast(role, "admin")} firmware={apiConfigured() && Boolean(v)} alerts={apiConfigured() && Boolean(v)} account={Boolean(v)} />
         <div className={s.sideFoot}>
           <p className={s.status}><AutoRefresh live={live} seconds={live ? 20 : 30} /></p>
           {v ? (

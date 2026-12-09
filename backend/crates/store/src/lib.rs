@@ -3,13 +3,17 @@
 //! message. Schema: `migrations/*.sql`.
 
 mod accounts;
+mod alerts;
 mod commands;
+mod firmware;
 mod registry;
 mod rows;
 mod telemetry;
 
 pub use accounts::*;
+pub use alerts::{AlertLogRow, AlertSettingsRow};
 pub use commands::{COMMAND_KINDS, COMMAND_TTL_S, new_timeuuid};
+pub use firmware::{ReleaseRow, RolloutRow};
 pub use registry::ClaimResult;
 pub use rows::*;
 pub use telemetry::event_uuid;

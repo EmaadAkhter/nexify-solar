@@ -1,6 +1,8 @@
 mod accounts;
+mod alerts;
 mod edit;
-mod ingest;
+mod firmware;
+pub mod ingest;
 mod pairing;
 mod sites;
 mod stream;
@@ -19,6 +21,7 @@ pub fn router(app: AppState) -> Router {
         .route("/v1/ingest", post(ingest::ingest))
         .route("/v1/device/claim-code", post(pairing::claim_code))
         .route("/v1/device/whoami", post(pairing::whoami))
+        .route("/v1/device/mqtt", post(pairing::mqtt_cert))
         // factory
         .route("/v1/provision", post(pairing::provision))
         // people and orgs
@@ -57,6 +60,20 @@ pub fn router(app: AppState) -> Router {
             "/v1/devices/{id}/commands/{cmd}/cancel",
             post(edit::cancel_command),
         )
+        .route("/v1/org/alerts", get(alerts::get).patch(alerts::save))
+        .route("/v1/org/alerts/test", post(alerts::test))
+        .route("/v1/firmware", get(firmware::list))
+        .route(
+            "/v1/firmware/{kind}/{version}",
+            post(firmware::upload)
+                .delete(firmware::remove)
+                .layer(DefaultBodyLimit::max(domain::firmware::MAX_IMAGE + 4096)),
+        )
+        .route(
+            "/v1/devices/{id}/firmware",
+            post(firmware::start).delete(firmware::cancel),
+        )
+        .route("/v1/device/firmware/{version}", get(firmware::download))
         .route("/v1/stream", get(stream::sse))
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .layer(CorsLayer::permissive())

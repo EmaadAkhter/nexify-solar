@@ -38,10 +38,10 @@
 .main:focus { outline: none; }
 
 @media (max-width: 1023px) {
-  .shell { grid-template-columns: 1fr; background: var(--paper); }
+  .shell { grid-template-columns: minmax(0, 1fr); background: var(--paper); }
   .side {
     position: sticky; z-index: 5; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 14px;
-    padding: 8px 16px; border-right: 0; border-bottom: 1px solid var(--line);
+    padding: 8px 16px; border-right: 0; border-bottom: 1px solid var(--line); min-width: 0;
   }
   .sideTop { display: flex; align-items: center; gap: 12px; }
   .orgBox { padding: 4px 10px; }
@@ -434,3 +434,26 @@ a.row:focus-visible { outline-offset: -3px; }
 .search input, .sortSel select { background: var(--card); border-color: var(--card-line); min-height: 44px; border-radius: 0; }
 .ghostBtn, .primaryBtn, .dangerBtn { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .primaryBtn:hover:not(:disabled) { background: var(--sun-hover, #ffbe1f); }
+
+/* Firmware page */
+.fwGrid { display: grid; gap: 28px; margin-top: 28px; }
+.fwHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fwStatus { font-size: 14px; padding-left: 10px; border-left: 2px solid var(--line); margin-top: 4px; }
+.fwStatus[data-status="pending"], .fwStatus[data-status="downloading"], .fwStatus[data-status="installed"] { border-color: var(--sun); }
+.fwStatus[data-status="done"] { border-color: var(--v-healthy); }
+.fwStatus[data-status="failed"], .fwStatus[data-status="rolled_back"] { border-color: var(--c-wiring); }
+.fwSelect { min-width: 110px; }
+.fwSha { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--ink-3); }
+
+/* ---- Alerts ---------------------------------------------------------------- */
+.alertGroup { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; }
+.alertGroup legend { color: var(--ink-2); font-weight: 700; font-size: 15px; margin-bottom: 4px; padding: 0; }
+.alertGroup:disabled { opacity: 0.85; }
+.alertCheck { display: flex; gap: 10px; align-items: center; font-size: 15px; min-height: 32px; }
+.alertCheck input { width: 18px; height: 18px; accent-color: var(--sun); flex: none; }
+.alertText {
+  font: inherit; font-size: 16px; color: var(--ink); background: var(--deep, var(--paper-2));
+  border: 1px solid var(--card-line, var(--line)); border-radius: var(--radius); padding: 11px 12px; resize: vertical; width: 100%;
+}
+.alertText:focus-visible { outline: 2px solid var(--sun); outline-offset: 1px; }
+.alertText:disabled { opacity: 0.55; }

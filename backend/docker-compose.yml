@@ -44,6 +44,21 @@ services:
       cockroach: { condition: service_healthy }
       nats: { condition: service_started }
 
+  # MQTT over TLS for docks (optional): docker compose --profile mqtt up -d
+  # First run deploy/mqtt/make_certs.sh YOUR_HOSTNAME, then give the API
+  # MQTT_URL=mqtts://mosquitto:8883, MQTT_DEVICE_URL=mqtts://YOUR_HOSTNAME:8883,
+  # MQTT_CA_CERT and MQTT_CA_KEY (see DEPLOY.md, "MQTT").
+  mosquitto:
+    image: eclipse-mosquitto:2
+    profiles: [mqtt]
+    ports: ["8883:8883"]
+    volumes:
+      - ./deploy/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./deploy/mqtt/acl:/mosquitto/config/acl:ro
+      - ./deploy/mqtt/certs:/mosquitto/certs:ro
+      - mosquitto:/mosquitto/data
+
 volumes:
   cockroach:
   nats:
+  mosquitto:
