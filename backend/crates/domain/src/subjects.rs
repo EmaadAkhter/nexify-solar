@@ -29,3 +29,9 @@ pub fn for_item(item: &crate::Item, device: &str) -> String {
         crate::Item::Event(_) => event(device),
     }
 }
+
+/// Live UI notifications on core NATS (not stored in any stream).
+pub fn live_state(device: &str) -> String {
+    format!("live.state.{device}")
+}
+pub const LIVE_ALL: &str = "live.>";

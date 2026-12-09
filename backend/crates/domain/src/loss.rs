@@ -25,9 +25,18 @@ pub fn split(r: &Reading) -> Split {
     let pe = r.pe.unwrap_or(0.0).max(0.0) as f64;
     let gc = r.gc.unwrap_or(0.0) as f64;
     let gcs = r.gcs.unwrap_or(0.0) as f64;
-    let p_clear = if gc > 30.0 { pe.max(pe * gcs / gc) } else { 0.0 };
+    let p_clear = if gc > 30.0 {
+        pe.max(pe * gcs / gc)
+    } else {
+        0.0
+    };
     let gap = (pe - p).max(0.0);
-    let mut s = Split { p, pe, p_clear, ..Default::default() };
+    let mut s = Split {
+        p,
+        pe,
+        p_clear,
+        ..Default::default()
+    };
     match r.vd {
         Verdict::Dust => s.dust = gap,
         Verdict::Shade => s.shade = gap,
@@ -101,7 +110,15 @@ mod tests {
     use super::*;
 
     fn r(vd: Verdict, p: f32, pe: f32) -> Reading {
-        Reading { t: 1, p: Some(p), pe: Some(pe), gc: Some(800.0), gcs: Some(1000.0), vd, ..Default::default() }
+        Reading {
+            t: 1,
+            p: Some(p),
+            pe: Some(pe),
+            gc: Some(800.0),
+            gcs: Some(1000.0),
+            vd,
+            ..Default::default()
+        }
     }
 
     #[test]

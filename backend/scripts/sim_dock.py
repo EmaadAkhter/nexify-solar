@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Pretend to be a dock: provision, get a claim code, claim it into a site,
+then upload signed readings, a sweep and the events of a dust case.
+
+    python3 scripts/sim_dock.py --api http://localhost:8080 \
+        --provision-token prov --console-token console
+
+Standard library only. Uses the same signing as the firmware:
+x-sig = hex(HMAC-SHA256(key, f"{ts}.{body}")).
+"""
+import argparse, hashlib, hmac, json, math, random, sys, time, urllib.request, urllib.error
+
+def call(api, method, path, body=None, headers=None):
+    data = None if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode())
+    req = urllib.request.Request(api + path, data=data, method=method, headers={"content-type": "application/json", **(headers or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.status, json.loads(r.read() or b"null")
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"null")
+
+def signed(api, path, dev, key, payload):
+    body = json.dumps(payload, separators=(",", ":")).encode()
+    ts = str(int(time.time()))
+    sig = hmac.new(key.encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+    return call(api, "POST", path, body, {"x-device-id": dev, "x-ts": ts, "x-sig": sig})
+
+def day_of_readings(t_end, hours=6, step=10):
+    """Clear-ish morning; dust from the start, cleaned at the end."""
+    out, t = [], t_end - hours * 3600
+    while t < t_end:
+        frac = (t - (t_end - hours * 3600)) / (hours * 3600)
+        g = 950 * math.sin(math.pi * (0.25 + 0.5 * frac)) + random.uniform(-15, 15)
+        pe = 20 * g / 1000
+        dusty = frac < 0.8
+        p = pe * (0.88 if dusty else 0.985)
+        out.append({"k": "r", "t": int(t), "v": 17.5, "i": round(p / 17.5, 4), "p": round(p, 3), "pe": round(pe, 3),
+                    "pr": round(p / pe, 3), "lo": round(100 * (1 - p / pe), 1), "gc": round(g), "gt": round(g * (0.9 if dusty else 1)),
+                    "gs": round(g * 1.02), "gcs": round(g * 1.05), "el": 40.0, "sr": 0.9 if dusty else 1.0, "di": 22.0 if dusty else 1.0,
+                    "tp": 42.0, "ta": 31.0, "vd": "dust" if dusty else "healthy", "cf": 85, "ac": "clean_scheduled" if dusty else "none",
+                    "rb": "docked", "ly": 3})
+        t += step
+    return out
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--api", default="http://localhost:8080")
+    ap.add_argument("--provision-token", default="prov")
+    ap.add_argument("--console-token", default="console")
+    ap.add_argument("--device", default="dock-sim%04d" % random.randint(0, 9999))
+    a = ap.parse_args()
+    api, dev = a.api.rstrip("/"), a.device
+
+    s, r = call(api, "POST", "/v1/provision", {"device_id": dev, "kind": "dock"}, {"authorization": f"Bearer {a.provision_token}"})
+    print("provision", s, r); assert s in (200, 201)
+    key = r["key"]
+
+    s, r = signed(api, "/v1/device/claim-code", dev, key, {})
+    print("claim-code", s, r); assert s == 200
+    code = r["code"]
+
+    console = {"authorization": f"Bearer {a.console_token}"}
+    s, r = call(api, "GET", f"/v1/claim/{code.lower()}", headers=console)
+    print("peek", s, r); assert s == 200
+    s, r = call(api, "POST", "/v1/claim", {"code": code, "name": "Roof dock", "site": {"name": f"Sim site {dev[-4:]}", "city": "Mumbai", "systemKw": 0.02}}, console)
+    print("claim", s, r); assert s == 200
+    site = r["siteId"]
+    s, r = call(api, "POST", "/v1/claim", {"code": code, "siteId": site}, console)
+    print("claim again ->", s); assert s in (404, 409)
+
+    now = int(time.time())
+    items = day_of_readings(now)
+    t_clean = items[int(len(items) * 0.78)]["t"]
+    items += [
+        {"k": "e", "t": items[0]["t"], "type": "boot", "data": {}},
+        {"k": "e", "t": items[0]["t"] + 5, "type": "inventory", "data": {"items": [
+            {"slot": "ina226", "kind": "power", "serial": "0x40", "status": "ok"},
+            {"slot": "ads1115", "kind": "adc", "serial": "0x48", "status": "ok"},
+            {"slot": "ds18b20:0", "kind": "temp", "serial": "28ff4c1a01160302", "status": "ok"},
+            {"slot": "box", "kind": "controlbox", "serial": "24:6F:28:AA:BB:CC", "status": "ok"}]}},
+        {"k": "e", "t": items[0]["t"] + 600, "type": "verdict", "data": {"from": "watching", "to": "dust", "confidence": 85, "pr": 0.88, "reason": "Twin cell 10% under the clean cell; dust sensor +22%."}},
+        {"k": "e", "t": t_clean, "type": "clean_start", "data": {"trigger": "auto_dust", "pr": 0.88}},
+        {"k": "e", "t": t_clean + 240, "type": "clean_done", "data": {"trigger": "auto_dust", "misted": True, "duration_s": 238}},
+        {"k": "e", "t": t_clean + 1500, "type": "recovery", "data": {"pre_pr": 0.88, "post_pr": 0.985, "recovered": True}},
+        {"k": "s", "t": now - 600, "g": 900, "tc": 45, "voc": 21.4, "isc": 1.2, "pmax": 18.2, "vmp": 17.6, "imp": 1.03, "ff": 0.71,
+         "rs": 0.4, "humps": 1, "pexp": 18.6, "ms": 900, "v": [0, 5, 10, 15, 17.6, 20, 21.4], "i": [1.2, 1.19, 1.17, 1.12, 1.03, 0.5, 0]},
+    ]
+    for k in range(0, len(items), 400):
+        s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": "2.0.0-sim", "items": items[k:k + 400]})
+        print("ingest", s, r); assert s == 200
+    # Replaying a batch is harmless: JetStream drops the duplicates.
+    s, r = signed(api, "/v1/ingest", dev, key, {"device": dev, "fw": "2.0.0-sim", "items": items[:50]})
+    print("replay", s, r["duplicates"]); assert r["duplicates"] == 50
+    s, r = call(api, "POST", "/v1/ingest", b"{}", {"x-device-id": dev, "x-ts": str(now), "x-sig": "00" * 32})
+    print("bad signature ->", s); assert s == 401
+    print(json.dumps({"device": dev, "key": key, "site": site}))
+
+if __name__ == "__main__":
+    main()

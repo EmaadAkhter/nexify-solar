@@ -216,8 +216,17 @@ impl DeviceKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerEvent {
-    DeviceClaimed { device_id: String, org_id: String, site_id: String, at: i64 },
-    StateUpdated { device_id: String, site_id: Option<String>, at: i64 },
+    DeviceClaimed {
+        device_id: String,
+        org_id: String,
+        site_id: String,
+        at: i64,
+    },
+    StateUpdated {
+        device_id: String,
+        site_id: Option<String>,
+        at: i64,
+    },
 }
 
 #[cfg(test)]
@@ -230,7 +239,9 @@ mod tests {
             "gc":812,"gt":790,"gs":null,"gcs":905,"el":42.1,"sr":0.973,"di":4.2,"tp":41.5,"ta":31.0,
             "vd":"dust","cf":82,"ac":"clean_scheduled","rb":"docked","ly":3}"#;
         let it: Item = serde_json::from_str(line).unwrap();
-        let Item::Reading(r) = it else { panic!("not a reading") };
+        let Item::Reading(r) = it else {
+            panic!("not a reading")
+        };
         assert_eq!(r.vd, Verdict::Dust);
         assert_eq!(r.gs, None);
         assert_eq!(r.cf, Some(82));

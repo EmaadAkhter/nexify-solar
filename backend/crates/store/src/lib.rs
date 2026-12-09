@@ -91,7 +91,9 @@ impl Store {
     }
 
     pub async fn ping(&self) -> Result<()> {
-        self.s.query_unpaged("SELECT now() FROM system.local", &[]).await?;
+        self.s
+            .query_unpaged("SELECT now() FROM system.local", &[])
+            .await?;
         Ok(())
     }
 }
@@ -108,9 +110,9 @@ pub async fn migrate(s: &Session, dir: &str) -> Result<()> {
     for f in files {
         let text = std::fs::read_to_string(&f)?;
         for stmt in split_cql(&text) {
-            s.query_unpaged(stmt.as_str(), &[])
-                .await
-                .with_context(|| format!("{}: {}", f.display(), stmt.lines().next().unwrap_or("")))?;
+            s.query_unpaged(stmt.as_str(), &[]).await.with_context(|| {
+                format!("{}: {}", f.display(), stmt.lines().next().unwrap_or(""))
+            })?;
         }
         tracing::info!(file = %f.display(), "migration applied");
     }
@@ -126,7 +128,12 @@ pub fn split_cql(text: &str) -> Vec<String> {
         .map(|l| l.split_once("--").map_or(l, |(a, _)| a))
         .collect::<Vec<_>>()
         .join("\n");
-    cleaned.split(';').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect()
+    cleaned
+        .split(';')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 #[cfg(test)]

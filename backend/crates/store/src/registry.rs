@@ -34,54 +34,87 @@ impl Store {
     }
 
     pub async fn device(&self, device_id: &str) -> Result<Option<DeviceRow>> {
-        let res = self.s.execute_unpaged(&self.q.get_device, (device_id,)).await?.into_rows_result()?;
+        let res = self
+            .s
+            .execute_unpaged(&self.q.get_device, (device_id,))
+            .await?
+            .into_rows_result()?;
         Ok(res.maybe_first_row::<DeviceRow>()?)
     }
 
     pub async fn set_fw(&self, device_id: &str, fw: &str) -> Result<()> {
-        self.s.execute_unpaged(&self.q.touch_device, (fw, device_id)).await?;
+        self.s
+            .execute_unpaged(&self.q.touch_device, (fw, device_id))
+            .await?;
         Ok(())
     }
 
     /// Bind a device to an org and site. Lightweight transaction, so two
     /// people typing the same code cannot both win.
-    pub async fn claim_device(&self, device_id: &str, org_id: &str, site_id: &str, name: &str) -> Result<ClaimResult> {
-        let Some(dev) = self.device(device_id).await? else { return Ok(ClaimResult::UnknownDevice) };
+    pub async fn claim_device(
+        &self,
+        device_id: &str,
+        org_id: &str,
+        site_id: &str,
+        name: &str,
+    ) -> Result<ClaimResult> {
+        let Some(dev) = self.device(device_id).await? else {
+            return Ok(ClaimResult::UnknownDevice);
+        };
         if dev.org_id.is_some() {
             return Ok(ClaimResult::AlreadyClaimed(dev.org_id));
         }
         let res = self
             .s
-            .execute_unpaged(&self.q.claim_device, (org_id, site_id, name, Utc::now(), device_id))
+            .execute_unpaged(
+                &self.q.claim_device,
+                (org_id, site_id, name, Utc::now(), device_id),
+            )
             .await?;
         if !applied(res)? {
             let now = self.device(device_id).await?.and_then(|d| d.org_id);
             return Ok(ClaimResult::AlreadyClaimed(now));
         }
         self.s
-            .execute_unpaged(&self.q.insert_device_by_site, (site_id, device_id, dev.kind.as_deref(), name))
+            .execute_unpaged(
+                &self.q.insert_device_by_site,
+                (site_id, device_id, dev.kind.as_deref(), name),
+            )
             .await?;
         Ok(ClaimResult::Claimed)
     }
 
     pub async fn site_devices(&self, site_id: &str) -> Result<Vec<SiteDeviceRow>> {
-        let res = self.s.execute_unpaged(&self.q.devices_by_site, (site_id,)).await?.into_rows_result()?;
+        let res = self
+            .s
+            .execute_unpaged(&self.q.devices_by_site, (site_id,))
+            .await?
+            .into_rows_result()?;
         Ok(res.rows::<SiteDeviceRow>()?.collect::<Result<_, _>>()?)
     }
 
     pub async fn unlink_site_device(&self, site_id: &str, device_id: &str) -> Result<()> {
-        self.s.execute_unpaged(&self.q.delete_device_by_site, (site_id, device_id)).await?;
+        self.s
+            .execute_unpaged(&self.q.delete_device_by_site, (site_id, device_id))
+            .await?;
         Ok(())
     }
 
     /// Store a fresh claim code. Returns false on the (rare) collision.
     pub async fn put_claim_code(&self, code: &str, device_id: &str) -> Result<bool> {
-        let res = self.s.execute_unpaged(&self.q.put_code, (code, device_id, Utc::now())).await?;
+        let res = self
+            .s
+            .execute_unpaged(&self.q.put_code, (code, device_id, Utc::now()))
+            .await?;
         applied(res)
     }
 
     pub async fn claim_code_device(&self, code: &str) -> Result<Option<String>> {
-        let res = self.s.execute_unpaged(&self.q.get_code, (code,)).await?.into_rows_result()?;
+        let res = self
+            .s
+            .execute_unpaged(&self.q.get_code, (code,))
+            .await?
+            .into_rows_result()?;
         Ok(res.maybe_first_row::<(String,)>()?.map(|r| r.0))
     }
 
@@ -92,18 +125,28 @@ impl Store {
 
     pub async fn put_token(&self, token: &str, org_id: &str, label: &str) -> Result<()> {
         let h = domain::auth::sha256_hex(token);
-        self.s.execute_unpaged(&self.q.put_token, (h, org_id, label, Utc::now())).await?;
+        self.s
+            .execute_unpaged(&self.q.put_token, (h, org_id, label, Utc::now()))
+            .await?;
         Ok(())
     }
 
     pub async fn token_org(&self, token: &str) -> Result<Option<String>> {
         let h = domain::auth::sha256_hex(token);
-        let res = self.s.execute_unpaged(&self.q.get_token, (h,)).await?.into_rows_result()?;
-        Ok(res.maybe_first_row::<(Option<String>,)>()?.and_then(|r| r.0))
+        let res = self
+            .s
+            .execute_unpaged(&self.q.get_token, (h,))
+            .await?
+            .into_rows_result()?;
+        Ok(res
+            .maybe_first_row::<(Option<String>,)>()?
+            .and_then(|r| r.0))
     }
 
     pub async fn ensure_org(&self, org_id: &str, name: &str) -> Result<()> {
-        self.s.execute_unpaged(&self.q.put_org, (org_id, name, Utc::now())).await?;
+        self.s
+            .execute_unpaged(&self.q.put_org, (org_id, name, Utc::now()))
+            .await?;
         Ok(())
     }
 
@@ -130,12 +173,20 @@ impl Store {
     }
 
     pub async fn site(&self, site_id: &str) -> Result<Option<SiteRow>> {
-        let res = self.s.execute_unpaged(&self.q.get_site, (site_id,)).await?.into_rows_result()?;
+        let res = self
+            .s
+            .execute_unpaged(&self.q.get_site, (site_id,))
+            .await?
+            .into_rows_result()?;
         Ok(res.maybe_first_row::<SiteRow>()?)
     }
 
     pub async fn sites(&self, org_id: &str) -> Result<Vec<SiteRow>> {
-        let mut rows = self.s.execute_iter(self.q.sites_by_org.clone(), (org_id,)).await?.rows_stream::<SiteRow>()?;
+        let mut rows = self
+            .s
+            .execute_iter(self.q.sites_by_org.clone(), (org_id,))
+            .await?
+            .rows_stream::<SiteRow>()?;
         let mut out = vec![];
         while let Some(r) = rows.try_next().await? {
             out.push(r);
@@ -149,7 +200,11 @@ impl Store {
     }
 
     pub async fn cases(&self, site_id: &str, limit: i32) -> Result<Vec<CaseRow>> {
-        let res = self.s.execute_unpaged(&self.q.cases_by_site, (site_id, limit)).await?.into_rows_result()?;
+        let res = self
+            .s
+            .execute_unpaged(&self.q.cases_by_site, (site_id, limit))
+            .await?
+            .into_rows_result()?;
         Ok(res.rows::<CaseRow>()?.collect::<Result<_, _>>()?)
     }
 }
@@ -159,6 +214,12 @@ impl Store {
 fn applied(res: scylla::response::query_result::QueryResult) -> Result<bool> {
     let rows = res.into_rows_result()?;
     let mut it = rows.rows::<scylla::value::Row>()?;
-    let row = it.next().transpose()?.ok_or_else(|| anyhow::anyhow!("empty LWT result"))?;
-    Ok(matches!(row.columns.first(), Some(Some(scylla::value::CqlValue::Boolean(true)))))
+    let row = it
+        .next()
+        .transpose()?
+        .ok_or_else(|| anyhow::anyhow!("empty LWT result"))?;
+    Ok(matches!(
+        row.columns.first(),
+        Some(Some(scylla::value::CqlValue::Boolean(true)))
+    ))
 }

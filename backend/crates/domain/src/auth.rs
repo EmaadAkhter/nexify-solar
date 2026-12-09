@@ -22,7 +22,10 @@ pub const MAX_SKEW_S: i64 = 300;
 /// Device ids are used as NATS subject tokens and partition keys:
 /// 3–48 characters of `[A-Za-z0-9_-]`.
 pub fn valid_device_id(id: &str) -> bool {
-    (3..=48).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    (3..=48).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 pub fn derive_device_key(master: &[u8], device_id: &str, key_ver: i32) -> String {
@@ -66,7 +69,10 @@ pub fn verify(key: &str, ts: i64, body: &[u8], sig_hex: &str, now: i64) -> Resul
 pub fn legacy_key_ok(expected: &str, given: &str) -> bool {
     let a = Sha256::digest(expected.as_bytes());
     let b = Sha256::digest(given.as_bytes());
-    a.iter().zip(b.iter()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+    a.iter()
+        .zip(b.iter())
+        .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+        == 0
 }
 
 pub fn sha256_hex(s: &str) -> String {
@@ -79,7 +85,9 @@ const CLAIM_ALPHABET: &[u8] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 /// A claim code shown on the control box, e.g. `7KQ4-M2XD` (40 bits).
 pub fn new_claim_code() -> String {
     let mut rng = rand::rng();
-    let chars: String = (0..8).map(|_| CLAIM_ALPHABET[rng.random_range(0..CLAIM_ALPHABET.len())] as char).collect();
+    let chars: String = (0..8)
+        .map(|_| CLAIM_ALPHABET[rng.random_range(0..CLAIM_ALPHABET.len())] as char)
+        .collect();
     format!("{}-{}", &chars[..4], &chars[4..])
 }
 
@@ -127,9 +135,15 @@ mod tests {
         let body = br#"{"items":[]}"#;
         let sig = sign(&key, 1000, body);
         assert_eq!(verify(&key, 1000, body, &sig, 1100), Ok(()));
-        assert_eq!(verify(&key, 1000, b"tampered", &sig, 1100), Err(AuthError::BadSignature));
+        assert_eq!(
+            verify(&key, 1000, b"tampered", &sig, 1100),
+            Err(AuthError::BadSignature)
+        );
         assert_eq!(verify(&key, 1000, body, &sig, 2000), Err(AuthError::Skew));
-        assert_eq!(verify(&key, 1000, body, "zz", 1000), Err(AuthError::BadSignature));
+        assert_eq!(
+            verify(&key, 1000, body, "zz", 1000),
+            Err(AuthError::BadSignature)
+        );
     }
 
     #[test]
@@ -146,8 +160,14 @@ mod tests {
         let c = new_claim_code();
         assert_eq!(c.len(), 9);
         assert_eq!(normalise_claim_code(&c.to_lowercase()), Some(c.clone()));
-        assert_eq!(normalise_claim_code("7kq4 m2xd").as_deref(), Some("7KQ4-M2XD"));
-        assert_eq!(normalise_claim_code("OIL0-0000").as_deref(), Some("0110-0000"));
+        assert_eq!(
+            normalise_claim_code("7kq4 m2xd").as_deref(),
+            Some("7KQ4-M2XD")
+        );
+        assert_eq!(
+            normalise_claim_code("OIL0-0000").as_deref(),
+            Some("0110-0000")
+        );
         assert_eq!(normalise_claim_code("short"), None);
         assert_eq!(normalise_claim_code("UUUU-UUUU"), None);
     }

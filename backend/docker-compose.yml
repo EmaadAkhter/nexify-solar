@@ -27,8 +27,13 @@ services:
       # Token the Next.js console uses to read this org's data (set your own)
       CONSOLE_TOKEN: change-me-console-token
       CONSOLE_ORG: nexify-demo
-      # Secret used to register devices at flashing time (scripts/provision.sh)
+      # Secret used to register devices at flashing time (scripts/provision.py)
       PROVISION_TOKEN: change-me-provision-token
+      # Every device key is derived from this. Long, random, never changes.
+      DEVICE_MASTER_KEY: change-me-to-64-random-characters-before-real-use
+      # Where claim-code QR links point (the Next.js console)
+      CONSOLE_URL: http://localhost:3000
+      TZ_OFFSET_MIN: "330"
     ports: ["8080:8080"]
     depends_on:
       scylla: { condition: service_healthy }

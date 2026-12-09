@@ -4,11 +4,13 @@ use chrono::NaiveDate;
 use futures::TryStreamExt;
 
 const READING_COLS: &str = "device_id, day, ts, v, i, p, pe, pr, lo, gc, gt, gs, gcs, el, sr, di, tp, ta, vd, cf, ac, rb, ly";
-const SWEEP_COLS: &str = "device_id, month, ts, g, tc, voc, isc, pmax, vmp, imp, ff, rs, humps, pexp, ms, v, i";
-const ROLLUP_COLS: &str = "device_id, day, bucket, n, p, pe, p_clear, dust, shade, wiring, unexplained";
-const STATE_COLS: &str =
-    "device_id, last_seen, verdict, confidence, action, robot, pr, loss_pct, p, pe, kwh_today, kwh_lost_today, day, sensors";
-const DEVICE_COLS: &str = "device_id, kind, key_ver, org_id, site_id, name, fw, registered_at, claimed_at, revoked";
+const SWEEP_COLS: &str =
+    "device_id, month, ts, g, tc, voc, isc, pmax, vmp, imp, ff, rs, humps, pexp, ms, v, i";
+const ROLLUP_COLS: &str =
+    "device_id, day, bucket, n, p, pe, p_clear, dust, shade, wiring, unexplained";
+const STATE_COLS: &str = "device_id, last_seen, verdict, confidence, action, robot, pr, loss_pct, p, pe, kwh_today, kwh_lost_today, day, sensors";
+const DEVICE_COLS: &str =
+    "device_id, kind, key_ver, org_id, site_id, name, fw, registered_at, claimed_at, revoked";
 const SITE_COLS: &str = "site_id, org_id, name, city, lat, lon, system_kw, tariff_inr";
 const CASE_COLS: &str = "site_id, case_id, device_id, opened, cause, title, outcome, steps";
 
@@ -107,7 +109,10 @@ pub fn days_between(t0: i64, t1: i64) -> Vec<NaiveDate> {
 
 /// Months touched by [t0, t1), newest first.
 pub fn months_between(t0: i64, t1: i64) -> Vec<String> {
-    let mut out: Vec<String> = days_between(t0, t1).into_iter().map(|d| d.format("%Y-%m").to_string()).collect();
+    let mut out: Vec<String> = days_between(t0, t1)
+        .into_iter()
+        .map(|d| d.format("%Y-%m").to_string())
+        .collect();
     out.dedup();
     out.reverse();
     out
@@ -115,17 +120,30 @@ pub fn months_between(t0: i64, t1: i64) -> Vec<String> {
 
 impl Store {
     pub async fn insert_reading(&self, device_id: &str, r: &domain::Reading) -> Result<()> {
-        self.s.execute_unpaged(&self.q.insert_reading, ReadingRow::from_domain(device_id, r)).await?;
+        self.s
+            .execute_unpaged(
+                &self.q.insert_reading,
+                ReadingRow::from_domain(device_id, r),
+            )
+            .await?;
         Ok(())
     }
 
     /// Readings in [t0, t1), oldest first.
-    pub async fn readings(&self, device_id: &str, t0: i64, t1: i64) -> Result<Vec<domain::Reading>> {
+    pub async fn readings(
+        &self,
+        device_id: &str,
+        t0: i64,
+        t1: i64,
+    ) -> Result<Vec<domain::Reading>> {
         let mut out = vec![];
         for day in days_between(t0, t1) {
             let mut rows = self
                 .s
-                .execute_iter(self.q.readings_day.clone(), (device_id, day, ts(t0), ts(t1)))
+                .execute_iter(
+                    self.q.readings_day.clone(),
+                    (device_id, day, ts(t0), ts(t1)),
+                )
                 .await?
                 .rows_stream::<ReadingRow>()?;
             let mut part = vec![];
@@ -139,18 +157,28 @@ impl Store {
     }
 
     pub async fn insert_sweep(&self, device_id: &str, sw: &domain::Sweep) -> Result<()> {
-        self.s.execute_unpaged(&self.q.insert_sweep, SweepRow::from_domain(device_id, sw)).await?;
+        self.s
+            .execute_unpaged(&self.q.insert_sweep, SweepRow::from_domain(device_id, sw))
+            .await?;
         Ok(())
     }
 
     /// Newest sweeps first, searching back up to `months` months.
-    pub async fn recent_sweeps(&self, device_id: &str, limit: i32, months: i64) -> Result<Vec<domain::Sweep>> {
+    pub async fn recent_sweeps(
+        &self,
+        device_id: &str,
+        limit: i32,
+        months: i64,
+    ) -> Result<Vec<domain::Sweep>> {
         let now = domain::time::now();
         let mut out = vec![];
         for m in months_between(now - months * 31 * 86400, now + 1) {
             let res = self
                 .s
-                .execute_unpaged(&self.q.sweeps_month, (device_id, m, limit - out.len() as i32))
+                .execute_unpaged(
+                    &self.q.sweeps_month,
+                    (device_id, m, limit - out.len() as i32),
+                )
                 .await?
                 .into_rows_result()?;
             for r in res.rows::<SweepRow>()? {
@@ -169,7 +197,14 @@ impl Store {
         self.s
             .execute_unpaged(
                 &self.q.insert_event,
-                (device_id, domain::time::month(e.t), ts(e.t), id, &e.kind, e.data.to_string()),
+                (
+                    device_id,
+                    domain::time::month(e.t),
+                    ts(e.t),
+                    id,
+                    &e.kind,
+                    e.data.to_string(),
+                ),
             )
             .await?;
         Ok(())
@@ -181,7 +216,10 @@ impl Store {
         for m in months_between(now - 62 * 86400, now + 1) {
             let res = self
                 .s
-                .execute_unpaged(&self.q.events_month, (device_id, m, limit - out.len() as i32))
+                .execute_unpaged(
+                    &self.q.events_month,
+                    (device_id, m, limit - out.len() as i32),
+                )
                 .await?
                 .into_rows_result()?;
             for r in res.rows::<EventRow>()? {
@@ -202,7 +240,11 @@ impl Store {
     pub async fn rollups(&self, device_id: &str, t0: i64, t1: i64) -> Result<Vec<RollupRow>> {
         let mut out = vec![];
         for day in days_between(t0, t1) {
-            let res = self.s.execute_unpaged(&self.q.rollups_day, (device_id, day)).await?.into_rows_result()?;
+            let res = self
+                .s
+                .execute_unpaged(&self.q.rollups_day, (device_id, day))
+                .await?
+                .into_rows_result()?;
             for r in res.rows::<RollupRow>()? {
                 let r = r?;
                 let b = r.bucket.timestamp();
@@ -215,7 +257,9 @@ impl Store {
     }
 
     pub async fn upsert_loss_hour(&self, row: &LossHourRow) -> Result<()> {
-        self.s.execute_unpaged(&self.q.upsert_loss_hour, row).await?;
+        self.s
+            .execute_unpaged(&self.q.upsert_loss_hour, row)
+            .await?;
         Ok(())
     }
 
@@ -241,17 +285,27 @@ impl Store {
     }
 
     pub async fn state(&self, device_id: &str) -> Result<Option<DeviceStateRow>> {
-        let res = self.s.execute_unpaged(&self.q.get_state, (device_id,)).await?.into_rows_result()?;
+        let res = self
+            .s
+            .execute_unpaged(&self.q.get_state, (device_id,))
+            .await?
+            .into_rows_result()?;
         Ok(res.maybe_first_row::<DeviceStateRow>()?)
     }
 
     pub async fn upsert_attachment(&self, row: &AttachmentRow) -> Result<()> {
-        self.s.execute_unpaged(&self.q.upsert_attachment, row).await?;
+        self.s
+            .execute_unpaged(&self.q.upsert_attachment, row)
+            .await?;
         Ok(())
     }
 
     pub async fn attachments(&self, dock_id: &str) -> Result<Vec<AttachmentRow>> {
-        let res = self.s.execute_unpaged(&self.q.attachments, (dock_id,)).await?.into_rows_result()?;
+        let res = self
+            .s
+            .execute_unpaged(&self.q.attachments, (dock_id,))
+            .await?
+            .into_rows_result()?;
         Ok(res.rows::<AttachmentRow>()?.collect::<Result<_, _>>()?)
     }
 }
@@ -260,7 +314,9 @@ impl Store {
 /// always give the same id, so a redelivered message overwrites itself.
 pub fn event_uuid(device_id: &str, e: &domain::DeviceEvent) -> scylla::value::CqlTimeuuid {
     let digest = domain::auth::sha256_hex(&format!("{device_id}|{}|{}|{}", e.t, e.kind, e.data));
-    let x = u64::from_str_radix(&digest[..16], 16).expect("hex").to_be_bytes();
+    let x = u64::from_str_radix(&digest[..16], 16)
+        .expect("hex")
+        .to_be_bytes();
     let node = [x[0], x[1], x[2], x[3], x[4], x[5]];
     let ctx = uuid::Timestamp::from_unix(uuid::NoContext, e.t.max(0) as u64, 0);
     let mut id = uuid::Uuid::new_v1(ctx, &node);
@@ -280,11 +336,18 @@ mod tests {
         let t0 = 1_765_238_400; // 2025-12-09 00:00 UTC
         assert_eq!(days_between(t0, t0 + 86400).len(), 1);
         assert_eq!(days_between(t0 - 1, t0 + 1).len(), 2);
-        assert_eq!(months_between(t0 - 10 * 86400, t0), vec!["2025-12", "2025-11"]);
+        assert_eq!(
+            months_between(t0 - 10 * 86400, t0),
+            vec!["2025-12", "2025-11"]
+        );
     }
     #[test]
     fn event_ids_are_stable() {
-        let e = domain::DeviceEvent { t: 1_765_238_400, kind: "boot".into(), data: serde_json::json!({}) };
+        let e = domain::DeviceEvent {
+            t: 1_765_238_400,
+            kind: "boot".into(),
+            data: serde_json::json!({}),
+        };
         assert_eq!(event_uuid("d", &e), event_uuid("d", &e));
         assert_ne!(event_uuid("d", &e), event_uuid("e", &e));
     }
