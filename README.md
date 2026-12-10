@@ -21,6 +21,7 @@ dock ──signed HTTPS──▶ backend /v1/ingest ──▶ NATS JetStream ─
 control box (touch screen, claim code + QR) ───────────────────────────────────▶ /console/add
 ```
 
+To put the firmware on the ESP32 boards, follow [firmware/UPLOADING.md](firmware/UPLOADING.md).
 Start with [firmware/README.md](firmware/README.md), then [backend/README.md](backend/README.md)
 and [web/README.md](web/README.md). Hosting (CockroachDB Cloud, Fly.io, Vercel, all free tiers):
 [DEPLOY.md](DEPLOY.md).
