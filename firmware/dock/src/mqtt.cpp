@@ -196,11 +196,16 @@ void mqttServerOffers(bool yes) { offered = yes; }
 void mqttTick(bool canBlock) {
   if (!loaded) load();
   if (!cloudWifiUp() || !cloudTimeOk() || !identityHasV2Key()) { subscribed = false; return; }
-  if (mq.connected()) { mq.loop(); return; }
-  subscribed = false;
-  if (!canBlock) return;
   uint32_t now = millis();
   bool renew = haveCert() && certUntil && (uint32_t)time(nullptr) + RENEW_BEFORE_S > certUntil;
+  if (mq.connected()) {
+    mq.loop();
+    // Renew a month early, even on a link that never drops.
+    if (renew && offered && canBlock && (lastEnroll == 0 || now - lastEnroll > 3600000UL)) enroll();
+    return;
+  }
+  subscribed = false;
+  if (!canBlock) return;
   if (offered && (!haveCert() || renew) && (lastEnroll == 0 || now - lastEnroll > 3600000UL)) { enroll(); return; }
   if (haveCert() && now - lastTry > tryGap) connect();
 }
@@ -229,6 +234,12 @@ bool mqttRequest(const String &body, String &reply, uint16_t timeoutMs) {
   reply = gotReply;
   gotReply = "";
   return true;
+}
+
+void mqttPause() {
+  if (mq.connected()) mq.disconnect();
+  subscribed = false;
+  tryGap = 15000; lastTry = millis();
 }
 
 bool mqttTakePoke() { bool p = poke; poke = false; return p; }

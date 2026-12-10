@@ -13,10 +13,14 @@
 #include "outputs.h"
 #include "robot.h"
 #include "version.h"
+#include "mqtt.h"
 #include "../../common/nexify_crypto.h"
 
 static const uint8_t MAX_BOOTS = 3;                 // unconfirmed boots before rolling back
+// A new build must reach the cloud within 15 minutes of Wi-Fi being up (an
+// outage at the site doesn't count against it), and within 6 hours at most.
 static const uint32_t CONFIRM_WINDOW_MS = 15UL * 60UL * 1000UL;
+static const uint32_t CONFIRM_HARD_MS = 6UL * 3600UL * 1000UL;
 static const uint32_t RETRY_AFTER_FAIL_MS = 10UL * 60UL * 1000UL;
 static const uint32_t STALL_MS = 20000;             // no bytes for this long: give up
 
@@ -31,6 +35,7 @@ static bool unconfirmed = false;                    // running a build that has 
 static uint32_t lastFailMs = 0;
 static bool failedOnce = false;
 static String lastResult = "none";
+static uint32_t onlineMs = 0, lastTickMs = 0;       // Wi-Fi-up time while unconfirmed
 
 static Preferences nv;                              // namespace "ota": pending, boots, bad
 
@@ -77,6 +82,7 @@ static void rollBack(const char *why) {
   nv.remove("pending");
   nv.putUChar("boots", 0);
   report("rolled_back", FW_VERSION, why);
+  nv.putString("report", FW_VERSION);   // the older build says so once it is online, in case this event is lost
   if (esp_ota_set_boot_partition(other) != ESP_OK) {
     Serial.println("[ota] switching slots failed");
     return;
@@ -230,13 +236,22 @@ void otaTick() {
   if (time(nullptr) > 1700000000) {
     String r = nv.getString("report", "");
     if (r.length()) {
-      report("rolled_back", r, "The new build did not start; the dock kept " FW_VERSION ".");
+      report("rolled_back", r, "The dock went back to " FW_VERSION ".");
       nv.remove("report");
     }
   }
-  if (unconfirmed && millis() > CONFIRM_WINDOW_MS) {
-    rollBack("The new build could not reach the cloud within 15 minutes.");
-    return;
+  uint32_t nowMs = millis();
+  if (unconfirmed) {
+    if (cloudWifiUp() && lastTickMs) onlineMs += nowMs - lastTickMs;
+    lastTickMs = nowMs;
+    if (onlineMs > CONFIRM_WINDOW_MS) {
+      rollBack("The new build could not reach the cloud within 15 minutes of Wi-Fi being up.");
+      return;
+    }
+    if (nowMs > CONFIRM_HARD_MS) {
+      rollBack("The new build could not reach the cloud within 6 hours.");
+      return;
+    }
   }
   if (!offer.set || busy) return;
   if (failedOnce && millis() - lastFailMs < RETRY_AFTER_FAIL_MS) return;
@@ -246,6 +261,7 @@ void otaTick() {
 
   busy = true;
   outputsAllOff();
+  mqttPause();                                    // free its TLS memory; it reconnects afterwards
   Serial.printf("[ota] downloading %s\n", offer.version.c_str());
   watchdogAllow(STALL_MS + 10000);
   String err;

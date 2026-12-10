@@ -18,6 +18,7 @@ bool mqttReady();                  // connected and subscribed
 // Send one signed upload and wait for its reply. False if MQTT is not up, the
 // body is too big, or no reply came in time (the caller then uses HTTPS).
 bool mqttRequest(const String &body, String &reply, uint16_t timeoutMs);
-bool mqttTakePoke();               // the server asked for an upload now
+bool mqttTakePoke();
+void mqttPause();                  // drop the link for a while (an update is downloading)               // the server asked for an upload now
 void mqttForget();                 // console "mqtt reset": drop key and certificate
 void mqttPrint(Stream &s);         // console "mqtt"
