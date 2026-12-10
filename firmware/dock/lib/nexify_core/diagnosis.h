@@ -37,6 +37,8 @@ struct DiagConfig {
   uint32_t wiringClearS = 300;  // a wiring verdict holds until 5 min of normal output
   bool trustCleanCell = false;  // demo/bench: the clean cell alone may say sunlight is normal
                                 // (a lamp indoors has no sky data or clear-sky curve to agree with)
+  bool aloneNeedsBothLayers = true;  // no clock and no internet: nothing can confirm the sunlight,
+                                     // so dust is called only if the twin cell AND the dust sensor see it
 };
 
 struct DiagInputs {

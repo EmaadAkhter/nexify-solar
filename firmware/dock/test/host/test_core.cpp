@@ -3,12 +3,14 @@
 #include <cstdio>
 #include <cmath>
 #include <vector>
+#include <initializer_list>
 #include "pv_model.h"
 #include "solar.h"
 #include "iv_analysis.h"
 #include "diagnosis.h"
 #include "rtc_codec.h"
 #include "clock_check.h"
+#include "dusk.h"
 
 static int fails = 0;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -181,14 +183,40 @@ static void testDiagnosis() {
     r = dd.update(in);
   }
   CHECK(r.verdict == NX_V_UNCERTAIN, "demo no dust signs %d", r.verdict);
-  // Same lamp at 180 W/m² with the default rules but enough light: still one source → uncertain.
+  // No clock, no internet, real sun (850 W/m²): nothing to cross-check the sunlight with.
+  // Dust is called only when the twin cell and the dust sensor both see it…
   Diagnosis d2;
   for (uint32_t t = 0; t <= 610; t += 10) {
     DiagInputs in = base(t, 0.80f); in.gSky = NAN; in.gClearSky = 0; in.sunElevation = 45;
     in.soilingRatio = 0.88f; in.dustIndex = 30;
     r = d2.update(in);
   }
-  CHECK(r.verdict == NX_V_UNCERTAIN, "one source, real-site rules %d", r.verdict);
+  CHECK(r.verdict == NX_V_DUST && r.confidence == 75, "no clock, both layers: dust %d (%u)", r.verdict, r.confidence);
+  // …one layer is not enough…
+  d2.reset();
+  for (uint32_t t = 0; t <= 610; t += 10) {
+    DiagInputs in = base(t, 0.80f); in.gSky = NAN; in.gClearSky = 0; in.sunElevation = 45;
+    in.soilingRatio = 0.88f; in.dustIndex = 2;
+    r = d2.update(in);
+  }
+  CHECK(r.verdict == NX_V_UNCERTAIN, "no clock, one layer: uncertain %d", r.verdict);
+  // …and with a clock (clear-sky curve known) the usual two-source rule applies: hazy → uncertain.
+  d2.reset();
+  for (uint32_t t = 0; t <= 610; t += 10) {
+    DiagInputs in = base(t, 0.80f); in.gSky = NAN; in.gClearSky = 1100; in.sunElevation = 45;
+    in.soilingRatio = 0.88f; in.dustIndex = 30;
+    r = d2.update(in);
+  }
+  CHECK(r.verdict == NX_V_UNCERTAIN, "clock, hazy, offline: uncertain %d", r.verdict);
+  // The rule can be switched off: then no clock means never dust.
+  DiagConfig strict; strict.aloneNeedsBothLayers = false;
+  Diagnosis d3(strict);
+  for (uint32_t t = 0; t <= 610; t += 10) {
+    DiagInputs in = base(t, 0.80f); in.gSky = NAN; in.gClearSky = 0; in.sunElevation = 45;
+    in.soilingRatio = 0.88f; in.dustIndex = 30;
+    r = d3.update(in);
+  }
+  CHECK(r.verdict == NX_V_UNCERTAIN, "strict: one source, uncertain %d", r.verdict);
 
   // Night
   d.reset();
@@ -256,8 +284,92 @@ static void testClockCheck() {
   CHECK(!c.suspect(), "NaN ignored");
 }
 
+// A rough clear day for the clean cell: 0 at night, up to ~900 W/m² at noon.
+// Sunrise 07:00, sunset 18:00 (t in seconds of the day).
+static float clearDay(uint32_t sod) {
+  const float rise = 7 * 3600.0f, set = 18 * 3600.0f;
+  if (sod <= rise - 1200 || sod >= set + 1200) return 0;
+  float x = (sod - (rise - 1200)) / ((set + 1200) - (rise - 1200));   // 0..1 across the lit part
+  return 900.0f * sinf(3.14159265f * x) * sinf(3.14159265f * x);
+}
+
+static void testDusk() {
+  // Start at 14:00 on day 0: daylight at start-up, so no dusk that day.
+  DuskDetector d;
+  const uint32_t start = 14 * 3600, step = 10;
+  int dusks = 0; uint32_t duskAt[4] = {0};
+  for (uint32_t t = start; t < start + 3 * 86400; t += step) {
+    if (d.update(t, clearDay(t % 86400))) { if (dusks < 4) duskAt[dusks] = t; dusks++; }
+  }
+  CHECK(dusks == 2, "two dusks in three days started mid-afternoon: %d", dusks);
+  for (int k = 0; k < 2 && k < dusks; k++) {
+    uint32_t sod = duskAt[k] % 86400;
+    CHECK(sod > 17 * 3600 + 1800 && sod < 18 * 3600 + 1800, "dusk %d at %02u:%02u", k, sod / 3600, sod / 60 % 60);
+    CHECK(duskAt[k] / 86400 == (uint32_t)k + 1, "dusk %d on day %u", k, duskAt[k] / 86400);
+  }
+
+  // Never at night: a whole night of dark, a street lamp and a torch.
+  DuskDetector n;
+  bool fired = false;
+  for (uint32_t t = 0; t < 12 * 3600; t += step) {
+    float g = (t % 4200) < 120 ? 25.0f : 0.5f;        // car lights or a torch: 2 minutes every 70
+    fired |= n.update(t, g);
+  }
+  CHECK(!fired && n.phase() == LightPhase::Night, "no dusk in the night (%s)", n.phaseName());
+
+  // A dark storm at 15:30 that sits under 30 W/m² for 40 minutes without getting darker.
+  DuskDetector s;
+  int stormDusks = 0; uint32_t earliestSod = 86400;
+  for (uint32_t t = 0; t < 2 * 86400; t += step) {           // day 0 normal, storm on day 1
+    uint32_t sod = t % 86400;
+    float g = clearDay(sod);
+    if (t >= 86400 + 15 * 3600 + 1800 && t < 86400 + 16 * 3600 + 600) g = 22.0f + ((t / 60) % 3);   // 22–24, flat
+    if (s.update(t, g)) { if (sod < earliestSod) earliestSod = sod; stormDusks++; }
+  }
+  CHECK(stormDusks == 2 && earliestSod > 17 * 3600 + 1800, "storm is not dusk: %d dusks, earliest %02u:%02u",
+        stormDusks, earliestSod / 3600, earliestSod / 60 % 60);
+
+  // A dull day that never reaches 200 W/m²: no "day", so no dusk (and no dust verdict either).
+  DuskDetector dull;
+  bool any = false;
+  for (uint32_t t = 0; t < 2 * 86400; t += step) any |= dull.update(t, clearDay(t % 86400) * 0.15f);
+  CHECK(!any, "no dusk after a day without real sun");
+
+  // Too early: light dips under 30 W/m² and keeps falling at 13:00 (an eclipse-like event), 6 h after morning.
+  DuskDetector e;
+  bool early = false;
+  for (uint32_t t = 0; t < 86400 + 14 * 3600; t += step) {
+    uint32_t sod = t % 86400;
+    float g = clearDay(sod);
+    if (t >= 86400 + 13 * 3600 && t < 86400 + 13 * 3600 + 1800) g = 28.0f - (t - (86400 + 13 * 3600)) / 70.0f;
+    bool fired = e.update(t, g);
+    if (t >= 86400) early |= fired;                          // day 0's real dusk doesn't count
+  }
+  CHECK(!early, "no dusk before 8 h after the morning");
+
+  // Real geometry: Mumbai, panel 18° south, from 10 Dec 2026 and 21 Jun 2027, clear and overcast.
+  // Every dusk must fall inside the cleaning window the clock version uses (sun 12° to −4°).
+  const uint32_t starts[2] = {1796841000UL, 1813516200UL};   // 00:00 IST on each date
+  for (uint32_t t0 : starts) {
+    for (float sky : {1.0f, 0.35f}) {
+      DuskDetector m;
+      int n = 0; bool inWindow = true; float worst = 0;
+      for (uint32_t t = t0; t < t0 + 4 * 86400; t += 10) {
+        float g = clearSkyPoa(t, 19.07f, 72.88f, 18.0f, 180.0f) * sky;
+        if (m.update(t - t0, g)) {
+          float el = sunPosition(t, 19.07f, 72.88f).elevationDeg;
+          if (el > 12.0f || el < -4.0f) { inWindow = false; worst = el; }
+          n++;
+        }
+      }
+      CHECK(n == 3 || n == 4, "real sky x%.2f from %u: %d dusks in 4 days", sky, (unsigned)t0, n);
+      CHECK(inWindow, "real sky x%.2f: dusk with the sun at %.1f deg", sky, worst);
+    }
+  }
+}
+
 int main() {
-  testModel(); testSolar(); testIv(); testDiagnosis(); testRtc(); testClockCheck();
+  testModel(); testSolar(); testIv(); testDiagnosis(); testRtc(); testClockCheck(); testDusk();
   printf(fails ? "%d FAILED\n" : "all host tests passed\n", fails);
   return fails ? 1 : 0;
 }
