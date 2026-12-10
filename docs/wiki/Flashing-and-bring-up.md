@@ -18,7 +18,7 @@ The short version. The full step-by-step guide, with screenshots of what to expe
 3. **First time only**, if the board ever ran the Arduino sketch: PlatformIO → **Erase Flash**.
 4. Press **Upload**. If it hangs at `Connecting....`, hold **BOOT**, tap **EN**, then release BOOT.
 5. Open the **Serial Monitor** (115200). Press EN and you should see
-   `=== Nexify dock firmware 0.7.0 ===`, the sensors and a `[clock]` line. Type `help`.
+   `=== Nexify dock firmware 0.8.0 ===`, the sensors and a `[clock]` line. Type `help`.
 
 Command line, from `firmware/dock`: `pio run -t upload`, then `pio device monitor`.
 
@@ -61,7 +61,7 @@ Command line, from `firmware/dock`: `pio run -t upload`, then `pio device monito
 ```
 cal cells 900     # true sunlight now in W/m², from a phone app, a pyranometer or the clear-sky value in status
 cal baseline      # dust sensor and twin/clean ratio on clean glass
-cal panel         # sweep: stores the panel's Imp/Vmp and its series resistance
+cal panel         # sweep: learns the panel's own Isc/Voc/Imp/Vmp and its series resistance
 cal pr            # makes PR read 1.00 on the clean panel
 settings          # check what was saved
 ```

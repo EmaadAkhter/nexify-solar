@@ -17,6 +17,7 @@ struct AppState {
   // Recovery check after a clean
   bool verifying = false;
   float preCleanPr = NAN;
+  float lastJudgedPr = NAN;      // the last PR read in good light (cleaning runs in dim light)
   int verifyCount = 0;
   float verifySum = 0;
   bool pendingRatioBaseline = false;

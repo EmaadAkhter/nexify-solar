@@ -25,6 +25,7 @@ static DuskDetector dusk;             // day/night/dusk from the clean cell, for
 static bool duskNow = false;          // set by sense() on the reading where dusk was seen
 static bool clockWasSuspect = false;
 static uint32_t demoSinceMs = 0;      // demo mode switches itself off DEMO_MAX_MS after this
+static bool bootEventsPending = false; // "boot" and "inventory" wait for the clock
 
 static uint32_t nowEpoch() { time_t t = time(nullptr); return t > 1700000000 ? (uint32_t)t : 0; }
 // Seconds since start-up. Unlike millis() / 1000 it doesn't wrap after 49 days.
@@ -39,7 +40,7 @@ static void queueEvent(const char *type, const String &dataJson);
 
 void appApplySettings() {
   PvParams p;
-  p.iscStc = PANEL_ISC_STC; p.vocStc = PANEL_VOC_STC;
+  p.iscStc = settings.iscStc; p.vocStc = settings.vocStc;
   p.impStc = settings.impStc; p.vmpStc = settings.vmpStc;
   p.calFactor = settings.prCal;
   pvModel.setParams(p);
@@ -124,8 +125,7 @@ void appBegin() {
   appApplySettings();
   demoSinceMs = millis();
   if (settings.demoMode) Serial.println("[app] demo mode is ON (switches itself off in 6 h; 'demo off' to stop now)");
-  queueEvent("boot", "{}");
-  queueInventory();
+  bootEventsPending = true;            // sent once the clock is set (events need a time)
 }
 
 // ---------------------------------------------------------------------------
@@ -151,7 +151,7 @@ bool appRequestClean(const char *trigger, const char **reason) {
   if (ok) {
     app.cleanTrigger = trigger;
     app.cleanAborted = false;
-    app.preCleanPr = app.diag.pr;
+    app.preCleanPr = isnan(app.diag.pr) ? app.lastJudgedPr : app.diag.pr;   // at dawn/dusk: the PR seen in daylight
     queueEvent("clean_start", String("{\"trigger\":\"") + trigger + "\",\"pr\":" + fmt(app.diag.pr) +
                               ",\"loss_pct\":" + fmt(app.diag.lossPct, 1) + "}");
   }
@@ -296,6 +296,7 @@ static void decide() {
   NxVerdict v = app.diag.verdict;
   RobotStatus rs = robotStatus();
 
+  if (!isnan(app.diag.pr) && !robotBusy()) app.lastJudgedPr = app.diag.pr;
   if (v == NX_V_DUST && app.diag.lossPct >= CLEAN_LOSS_PCT) app.cleanPlanned = true;
   if (v == NX_V_HEALTHY) app.cleanPlanned = false;
 
@@ -498,6 +499,9 @@ void appLoop() {
   String pe;
   if (linkTakePairEvent(pe)) { queueEvent("box_paired", pe); queueInventory(); }
   handleRobotTransitions();
+  // After a power cut the time comes from the internet a few seconds after
+  // start-up: send the boot and inventory events then, not into the void.
+  if (bootEventsPending && nowEpoch()) { bootEventsPending = false; queueEvent("boot", "{}"); queueInventory(); }
 
   if (settings.demoMode && !robotBusy() && now - demoSinceMs >= DEMO_MAX_MS) {
     appSetDemo(false);

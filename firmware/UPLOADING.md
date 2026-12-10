@@ -77,7 +77,7 @@ takes under a minute.
 7. Open the **Serial Monitor** (the plug icon in the status bar). It runs at 115200 baud. Press
    **EN** on the board and you should see:
    ```
-   === Nexify dock firmware 0.7.0 ===
+   === Nexify dock firmware 0.8.0 ===
    device id dock-246f28aabbcc
    [sensors] INA226 ok, ADS1115 ok, DS18B20 x2
    [clock] no DS3231 at 0x68: waiting for internet time or 'clock set'

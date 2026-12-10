@@ -34,5 +34,6 @@ bool robotBusy();
 // Bench test from the console: run outputs for up to 10 s, only while docked
 // or faulted. Limit switches still stop the carriage.
 bool robotManual(int drive, uint8_t roller, bool pump, uint32_t ms);                  // anything but DOCKED or FAULT
-// True once after each run that ended back at the dock (for re-baselining).
+// True once after each run that ended back at the dock, finished or stopped
+// (the main loop re-baselines only after a finished one).
 bool robotTakeRunFinished();

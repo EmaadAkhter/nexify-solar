@@ -32,7 +32,8 @@ struct DiagConfig {
   float cloudFraction = 0.60f;  // clean cell below 60% of clear sky → cloudy
   float soilingRatioDusty = 0.95f;  // twin ÷ clean (re-baselined after each clean)
   float dustIndexDusty = 15.0f;     // % above clean-glass baseline
-  float rsRiseFault = 1.5f;     // series resistance 1.5× the clean baseline → wiring
+  float rsRiseFault = 1.5f;     // series resistance 1.5× the clean baseline…
+  float rsRiseMinOhm = 0.5f;    // …and at least 0.5 Ω more (a corroded connector adds ohms) → wiring
   uint32_t ivMaxAgeS = 1800;    // an I–V sweep older than 30 min is not used
   uint32_t wiringClearS = 300;  // a wiring verdict holds until 5 min of normal output
   bool trustCleanCell = false;  // demo/bench: the clean cell alone may say sunlight is normal

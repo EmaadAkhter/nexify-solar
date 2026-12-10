@@ -74,7 +74,7 @@ Calibration once the rig is outside on a clear day, with panel, cells and dust c
 ```
 cal cells 900     # true sunlight now, W/m² (from a phone app/pyranometer or the clear-sky value in `status`)
 cal baseline      # dust sensor and twin/clean ratio on clean glass
-cal panel         # sweep: stores the panel's Imp/Vmp and the series-resistance baseline
+cal panel         # sweep: learns the panel's own Isc/Voc/Imp/Vmp and the series-resistance baseline
 cal pr            # makes PR read 1.00 on the clean panel
 settings          # check what was saved
 ```
@@ -191,6 +191,18 @@ both cleaning orders, homing and Stop:
 ```
 cd firmware/dock
 g++ -std=c++17 -Itest/host/robot_sim/stub -Iinclude -Isrc -Ilib/nexify_core test/host/robot_sim/robot_sim.cpp src/robot.cpp -o robot_sim && ./robot_sim
+```
+
+The whole dock also runs on a PC: the real firmware, unchanged, on top of simulated chips
+(INA226, ADS1115, DS3231, DS18B20 register by register), relay and tracer capacitor, carriage
+and limit switches, panel I–V curve, sun, clouds, dust, Wi-Fi and the cloud API. Scenarios bring
+it up and calibrate it as this README says, then run it through days of sun, cloud, dust storms,
+shade, wiring faults, a jammed carriage, power cuts and no internet. See
+[test/sim/README.md](dock/test/sim/README.md):
+
+```
+cd firmware/dock
+test/sim/run.sh
 ```
 
 All of these run in CI on every pull request (`.github/workflows/ci.yml`).

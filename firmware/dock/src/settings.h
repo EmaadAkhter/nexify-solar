@@ -20,6 +20,8 @@ struct Settings {
   // older record and keeps the defaults for anything after it.
   bool demoMode;         // fast timings, judge on the cells alone (bench / video)
   bool sprayFirst;       // cleaning order: spray pass first (else dry first, spray if needed)
+  // Added in 0.8.0: the panel's own Isc and Voc at STC, learned by "cal panel".
+  float iscStc, vocStc;
 };
 
 extern Settings settings;

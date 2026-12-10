@@ -128,6 +128,26 @@ static void testDiagnosis() {
   DiagInputs o = base(0, 0.0f); o.panelV = 0; o.panelI = 0; r = d.update(o);
   CHECK(r.verdict == NX_V_WIRING, "open %d", r.verdict);
 
+  // Passing cloud under a bright hourly forecast: both cells dim → cloud, not a reference fault
+  d.reset();
+  DiagInputs pc = base(0, 1.0f); pc.gClean = 250; pc.gTwin = 245; pc.gSky = 870; r = d.update(pc);
+  CHECK(r.verdict == NX_V_CLOUD, "passing cloud %d", r.verdict);
+  // Clean cell covered: its twin still sees the sun → reference fault
+  pc.gTwin = 800; r = d.update(pc);
+  CHECK(r.verdict == NX_V_REF_FAULT, "covered clean cell %d", r.verdict);
+
+  // Series resistance: wiring only for a real rise, in ohms as well as in ratio
+  {
+    DiagInputs rs = base(0, 0.85f); rs.soilingRatio = 1.0f; rs.dustIndex = 2;
+    rs.ivFresh = true; rs.iv.valid = true; rs.iv.humps = 1; rs.rsBaseline = 0.5f;
+    d.reset(); rs.iv.rsOhm = 0.8f;                     // 1.6× but only +0.3 Ω: sweep noise
+    for (uint32_t t = 0; t <= 610; t += 10) { rs.t = t; r = d.update(rs); }
+    CHECK(r.verdict == NX_V_UNCERTAIN, "small Rs rise %d", r.verdict);
+    d.reset(); rs.iv.rsOhm = 3.5f;                     // +3 Ω: corroded connector
+    for (uint32_t t = 0; t <= 610; t += 10) { rs.t = t; r = d.update(rs); }
+    CHECK(r.verdict == NX_V_WIRING, "real Rs rise %d", r.verdict);
+  }
+
   // Impossible reading: PR 1.2 three times
   d.reset();
   for (int k = 0; k < 3; k++) r = d.update(base(k * 10, 1.2f));

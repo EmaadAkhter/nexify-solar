@@ -23,16 +23,20 @@ static void defaults() {
   settings.lastCleanEpoch = 0;
   settings.demoMode = false;
   settings.sprayFirst = false;
+  settings.iscStc = PANEL_ISC_STC;
+  settings.vocStc = PANEL_VOC_STC;
 }
 
-// Length of the record written by firmware before 0.5.0 (everything up to demoMode).
+// Lengths of the records written by older firmware: before 0.5.0 (everything up
+// to demoMode) and 0.5.0–0.7.x (everything up to iscStc).
 static const size_t V1_LEN = offsetof(Settings, demoMode);
+static const size_t V2_LEN = offsetof(Settings, iscStc);
 
 void settingsLoad() {
   defaults();
   prefs.begin("nexify", true);
   size_t n = prefs.getBytesLength("s");
-  bool ok = prefs.getUShort("ver", 0) == SETTINGS_VERSION && (n == sizeof(Settings) || n == V1_LEN);
+  bool ok = prefs.getUShort("ver", 0) == SETTINGS_VERSION && (n == sizeof(Settings) || n == V1_LEN || n == V2_LEN);
   if (ok) prefs.getBytes("s", &settings, n);   // an older, shorter record keeps the new defaults
   prefs.end();
 }
@@ -58,6 +62,7 @@ void settingsPrint(Stream &s) {
   s.printf("dust_baseline   %.4f V\n", settings.dustBaseline);
   s.printf("rs_baseline     %.3f ohm\n", settings.rsBaseline);
   s.printf("pr_cal          %.4f\n", settings.prCal);
+  s.printf("isc/voc stc     %.3f A / %.2f V\n", settings.iscStc, settings.vocStc);
   s.printf("imp/vmp stc     %.3f A / %.2f V\n", settings.impStc, settings.vmpStc);
   s.printf("panel_probe     %u\n", settings.panelProbe);
   s.printf("relay_active_low %d\n", settings.relayActiveLow);

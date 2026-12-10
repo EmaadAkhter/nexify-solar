@@ -27,7 +27,7 @@ nexify-solar/
 |---|---|
 | Backend (Rust) | `cargo fmt`, `clippy` with warnings as errors, all tests against a real CockroachDB |
 | Website and console | Type check and a production build |
-| Firmware (ESP32) | Host tests of the core logic, the robot simulation, the crypto test vectors, and PlatformIO builds of both boards. The `.bin` files are kept as artifacts |
+| Firmware (ESP32) | Host tests of the core logic, the robot simulation, the crypto test vectors, PlatformIO builds of both boards, and the whole-device simulation (the real dock firmware on simulated hardware, sun, dust and network). The `.bin` files are kept as artifacts |
 | Python scripts | Compile check |
 | **CI passed** | Sums them up |
 
