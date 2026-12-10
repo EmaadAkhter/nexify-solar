@@ -130,6 +130,16 @@ cd firmware/dock
 g++ -std=c++17 -Ilib/nexify_core test/host/test_core.cpp lib/nexify_core/*.cpp -o t && ./t
 ```
 
+The robot state machine (`src/robot.cpp`) also runs on a PC against a simulated rail, checking
+both cleaning orders, homing and Stop:
+
+```
+cd firmware/dock
+g++ -std=c++17 -Itest/host/robot_sim/stub -Iinclude -Isrc -Ilib/nexify_core test/host/robot_sim/robot_sim.cpp src/robot.cpp -o robot_sim && ./robot_sim
+```
+
+All of these run in CI on every pull request (`.github/workflows/ci.yml`).
+
 The pairing and signing crypto (RFC 7748 X25519 vectors, and the same upload-signature vector the
 Rust backend tests) needs mbedTLS on the PC (`apt install libmbedtls-dev`):
 

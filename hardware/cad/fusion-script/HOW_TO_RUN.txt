@@ -1,0 +1,68 @@
+SolarRobotCAD_All (version 8) - one script, builds the whole system: the device on a plain base, one wall side unit, name plates
+
+1. Unzip. You get a folder SolarRobotCAD_All containing SolarRobotCAD_All.py and SolarRobotCAD_All.manifest.
+   Keep that folder somewhere permanent (e.g. Documents/Fusion scripts/).
+2. Fusion: File > New Design, then File > Save it once into your project.
+3. Shift+S (Utilities > Add-Ins > Scripts and Add-Ins) > Scripts tab > + > "Script or add-in from device"
+   > select the SolarRobotCAD_All FOLDER.
+4. Select SolarRobotCAD_All > Run.
+5. A "Solar robot CAD is starting" box appears: press OK. A progress bar shows each step.
+   It takes about 1-5 minutes. At the end a summary box lists anything that failed.
+6. To change sizes: Modify > Change Parameters (e.g. panel_L, panel_W to your real panel), then Run again.
+   It rebuilds everything from the parameters.
+7. Production preset: open SolarRobotCAD_All.py in a text editor and set PROTOTYPE = False, then Run.
+
+If the "starting" box never appears, nothing ran: tell us exactly what you see after pressing Run
+(a screenshot of the Scripts and Add-Ins dialog helps).
+If a step fails, send the summary text (or run_log.txt from this folder).
+The brush overlapping the glass in the interference list is expected (2.5 mm bristle overlap).
+
+What changed in v5
+- No house, no rooftop water tank, no meters / battery bank / DC box / AC box / fuse board. A grid-tied rooftop system
+  needs only panels, inverter, meter and distribution board, and those belong to the house, not to this product.
+- One plain wall behind the device, parallel to the row: the WALL SIDE UNIT (control box + DC/data cable from the sensor head).
+- Name plates are built flat and turned upright by a rigid move (text can not be mirrored), facing the front, with straight
+  leader lines and orange dots. Hide them: set SHOW_LABELS = False (or hide component LABELS).
+- Carriage mass: LiFePO4 6 Ah battery (0.85 kg), 0.5 L onboard tank, aluminium brush shaft, 2 mm cover. The log lists the
+  mass by sub-assembly and the heaviest bodies.
+- Interference is checked at both travel limits and in between; the flip lid now gets a revolute joint (0-110 deg).
+- The opening view is front-right and fitted to the model.
+
+What changed in v6
+- Two views: the model opens as the clean OVERALL view (device + wall side unit sign only). The labelled COMPONENT view is the
+  component LABELS in the Browser: switch its eye icon on. The script also saves both as pictures in this folder:
+  SolarRobot_overall.png and SolarRobot_components.png (your own CAD screenshots for the deck).
+- Labels: plates are wider (text can not wrap), the upper row is one straight line, the lower row is spread so plates never overlap,
+  and the layout was tested in the angled view and in the straight front view.
+- Water system: the 0.5 L tank and the pump now sit on the dock side of the beam; a refill port on the cover front lines up with
+  the dock nozzle (same Y and Z, 0.2 mm gap) and opens into the tank. The 5 L reservoir is hollow (3 mm PP, gasketed lid, 5.9 L inside,
+  filled 5.0 L with its own water body), with a refill pump, hose, check valve, drip tray and two leak probes.
+- Mass: the report separates what is modelled from allowances (fasteners, wire ends, water in lines), lists the sub-assemblies and
+  writes mass_report.csv. Fixes: bristle density is now applied to every patterned disc, the brush core is a 28 x 2 mm tube, the 2040
+  beam uses the catalogue 0.95 kg/m, and the controller PCB, drivers and main cable are modelled.
+- Movement: the carriage is analysed every 125 mm over the whole travel (plus the named stations). Bristle overlaps are accepted
+  only against glass, frame, grid and reference cells and are compared with the analytic value; anything else is a real clash.
+- Results appear in a second box (CHECKS) and in checks_report.txt.
+
+What changed in v7 (found by the v6 run: checks_report.txt, mass_report.csv)
+- Brush: the v6 pattern made THREE stacked copies of every bristle disc (213 bodies instead of 71). That put 0.68 kg of
+  phantom bristles into the mass, made 200 of the 227 "real clashes" (disc against disc, 16.16 cm3 = the whole disc) and gave the
+  304 % bristle overlap (35.5 vs 11.7 cm3). Every disc is now its own feature at its own Y position, and the script reports
+  if the body count is not 71.
+- Onboard tank vs drive motor: the tank (Y 20-240) overlapped the lower drive motor (can 9.3 cm3, encoder 4.5 cm3). It now starts
+  at Y 56, is 108 mm high (top clear of the rounded cover roof, which it touched by 1.4 cm3), and holds 0.47 L.
+  The filler cap, suction hose and refill-port alignment follow the new position.
+- Wiring run: ends 10 mm beyond each rail so it no longer touches the rounded cover ends.
+- Dock: the check valve is now inline in the hose line (it used to sit behind the dock end wall and cut into it); the drip-tray
+  straps now start on the tray floor instead of inside it.
+- Movement sweep: a hose end pushed onto a barb or a gasket under the lid (both parts of that kind, under 0.5 cm3) is listed as an
+  "accepted press fit" instead of a real clash. Everything else, including disc against disc, is still a real clash.
+- Flip lid: the joint failed in v6 ("Invalid parameter occurrenceTwo"). It now hinges against the module row (or the rails).
+- v7 run result: bristles 71 discs, 101 % of the expected overlap; mass 6.07 kg (margin 0.93 kg); flip-lid joint created.
+  Last touches: the check valve is 0.2 mm slimmer (0.02 cm3 left against the hood wall) and joint symbols are hidden in the exported pictures.
+
+What changed in v8 (CAD finishing)
+- Sensor head: silicone gasket ring between box and lid (lid raised 1.5 mm), 4 PCB standoffs under the board, vent membrane on the
+  front wall. Together with the lid, board, 4 glands and base these are the parts of the exploded view.
+- At the end of a run the script saves SolarRobot_assembly.step and SolarRobot_assembly.f3d next to the pictures (for the repository link).
+- The FEA, the exploded view and the timeline screenshot stay manual: see FINAL_STEPS.txt.

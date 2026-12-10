@@ -1,0 +1,12 @@
+# Large CAD and media files: never diff them, and keep them out of GitHub's language stats.
+*.f3d   binary
+*.fsch  binary
+*.step  -diff linguist-generated
+*.mp4   binary
+*.pdf   binary
+*.jpg   binary
+*.png   binary
+*.glb.gz binary
+hardware/analysis/*.html linguist-generated
+hardware/analysis/*.out  linguist-generated
+firmware/arduino-sketches/** linguist-language=C++

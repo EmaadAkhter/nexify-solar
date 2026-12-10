@@ -47,7 +47,7 @@ services:
         sync: false
       - key: CONSOLE_URL
         sync: false
-      # Alerts (optional; a channel without its keys is skipped). See DEPLOY.md, "Alerts".
+      # Alerts (optional; a channel without its keys is skipped). See docs/deployment.md, "Alerts".
       - key: RESEND_API_KEY
         sync: false
       - key: ALERT_EMAIL_FROM
@@ -60,7 +60,7 @@ services:
         sync: false
       - key: TWILIO_WHATSAPP_FROM
         sync: false
-      # MQTT over TLS (optional; needs a broker elsewhere). See DEPLOY.md, "MQTT".
+      # MQTT over TLS (optional; needs a broker elsewhere). See docs/deployment.md, "MQTT".
       - key: MQTT_URL
         sync: false
       - key: MQTT_CA_CERT

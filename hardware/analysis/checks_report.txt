@@ -1,0 +1,22 @@
+MOVEMENT SWEEP: 14 carriage positions from X 85 to 1455 mm (every 125 mm plus the named stations)
+  real clashes: NONE at any position
+  accepted press fits (hose ends on barbs, gasket under the lid; each under 0.5 cm3): DCK_Hose / DCK_HoseA 0.01; DCK_Hose_Up / DCK_RefillNozzle 0.01; DCK_LidGasket / DCK_Reservoir_5L 0.01; SPR_HoseFeed_H / SPR_HoseFeed_V 0.09; SPR_HoseFeed_H / SPR_Pump 0.10
+  BRISTLES at panel centre: 71 discs, overlap into glass/frame 11.8 cm3 measured vs 11.7 cm3 expected (101 %) -> OK, the overlaps are the intended 2.5 mm bristle compression
+  the bristle overlaps are accepted ONLY against glass, frame, grid and reference cells; a bristle touching anything else is reported as a real clash
+CARRIAGE MASS (target <= 7.0 kg)
+  modelled in CAD: 5.80 kg   +  allowance for what is not modelled: 0.27 kg   =  6.07 kg
+  margin to target: +0.93 kg (13 %) -> OK
+  modelled: beam (catalogue 0.95 kg/m), 2 end blocks with 4 wheels + 4 guide rollers, 3 gear motors with belts, battery, PCB + ESP32 + 2 motor drivers + buck, brush (tube core, hubs, bristle discs, shaft), spray bar, nozzles, tank WITH 0.47 kg water, pump, hoses, cover, main cable run
+  allowances (estimates): fasteners M3-M5 (about 70 pcs) 0.10 kg; wire ends, connectors, cable ties, remaining harness 0.10 kg; water in the spray bar, nozzles and hoses 0.07 kg
+  by sub-assembly: CAR_EndBlocks 2.60, COV_Cover 0.87, SPR_Water 0.84, BRU_Brush 0.76, CAR_Beam 0.74
+  heaviest bodies: ELE_Battery 0.85, COV_Shell 0.84, CAR_Beam 0.74, SPR_Tank_05L 0.59, BRU_Roller 0.29, SPR_Pump 0.20
+  per-body list with volume and density: mass_report.csv in the script folder. Bristle density (300 kg/m3) and the 2040 catalogue mass are assumptions: weigh a real brush and beam.
+WATER SYSTEM
+  onboard tank: 220 mm long, 0.47 L inside, carried full = 0.47 kg water + 0.13 kg tank (this is the 0.5 L tank, NOT the 5 L reservoir)
+  dock reservoir: 5.9 L inside, filled with 5.0 L (85 % full, 15 % air headroom), hollow 3 mm polypropylene with gasketed lid
+  reservoir empty 0.49 kg, water 4.99 kg, FILLED 5.49 kg (hung from two steel hangers under the dock; it adds to the dock load in FEA study S4)
+  refill path: dock pump on the reservoir lid -> hose with inline check valve -> brass nozzle -> port on the carriage front -> onboard tank; lift about 203 mm (water level to nozzle), a 12 V diaphragm pump manages 2 m, so it is not a problem
+  alignment when docked: nozzle and carriage port are both at Y 70, Z 92.5 mm (offset 0.0 mm), tip gap 0.2 mm; the port opens straight into the tank (tank Y range 56-276, Z range 44-108)
+  leak protection modelled: gasketed lid, 15 % air headroom, inline check valve, drip tray (1.0 L) with 2 leak probes -> pump off + alarm.
+  NOT contained: the tray holds only 1.0 L of a possible 5 L spill, so the leak probes must stop the pump early. Also add (not modelled): dust cap on the carriage port, level sensor in the reservoir, UV-stable tank.
+  use rate (estimate): spray 0.3-0.6 L/min, one 1 m panel pass at 5 cm/s = 20 s = 0.1-0.2 L -> the onboard tank covers 2-4 passes, the 5 L reservoir refills it about 10 times.
