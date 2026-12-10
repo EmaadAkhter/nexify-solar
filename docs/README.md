@@ -11,4 +11,5 @@
 | [`../backend/README.md`](../backend/README.md) | API, workers, environment variables, local run |
 | [`../web/README.md`](../web/README.md) | Website and console |
 | [`../hardware/README.md`](../hardware/README.md) | CAD, electronics schematic, simulation and mass reports |
+| [`wiki/`](wiki) | The pages of the [GitHub wiki](https://github.com/EmaadAkhter/nexify-solar/wiki), published from here on every change to `main` |
 | [`screenshots/`](screenshots) | Website, console and 3D model screenshots used in the READMEs |

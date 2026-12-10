@@ -107,7 +107,8 @@ nexify-solar/
 ├── web/                 B2B website and live console (Next.js)
 ├── hardware/            Fusion 360 CAD + STEP, parametric build script, electronics
 │                        schematic, FEA and mass reports, renders, videos, bench photos
-├── docs/                Stage 2 submission, wiring diagrams, purchase list, deployment guide
+├── docs/                Stage 2 submission, wiring diagrams, purchase list, deployment guide,
+│                        and the wiki's pages (docs/wiki, published by a workflow)
 ├── .github/workflows/   CI: checks every pull request
 └── render.yaml          Render blueprint for the backend
 ```
@@ -125,6 +126,7 @@ nexify-solar/
 | Deploy everything on free tiers | [docs/deployment.md](docs/deployment.md) |
 | Open the CAD, schematic and analysis | [hardware/README.md](hardware/README.md) |
 | Read the competition documents | [docs/README.md](docs/README.md) |
+| Read the overview, page by page | [the wiki](https://github.com/EmaadAkhter/nexify-solar/wiki) (source in [docs/wiki](docs/wiki)) |
 
 Quick look at the website, no backend needed:
 
