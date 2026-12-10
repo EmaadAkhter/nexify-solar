@@ -300,7 +300,7 @@ static const char *robotWords(uint8_t r) {
     case NX_R_DRY_OUT: case NX_R_DRY_BACK: return "Dry brushing";
     case NX_R_CHECKING: return "Checking the dust";
     case NX_R_MIST_OUT: return "Misting and brushing";
-    case NX_R_MIST_BACK: return "Final brush";
+    case NX_R_MIST_BACK: return "Brushing after spray";
     case NX_R_ABORTING: return "Stopping, going home";
     default: return "Stopped: needs a check";
   }

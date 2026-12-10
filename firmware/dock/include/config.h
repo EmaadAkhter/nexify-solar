@@ -47,12 +47,24 @@
 // ---------- Robot motion ---------------------------------------------------------
 #define DRIVE_OUT_IS_IA       1           // 1: IA=PWM moves away from the dock. Flip if it runs backwards.
 #define DRIVE_DUTY            200         // 0–255, carriage speed
+#define DRIVE_DUTY_WET        150         // slower while the pump sprays, so the water has time to work
 #define DRIVE_RAMP_MS         400
 #define ROLLER_DUTY           230
 #define TRAVEL_TIMEOUT_MS     45000UL     // a pass longer than this = stuck → fault
 #define HOMING_TIMEOUT_MS     60000UL
 #define PUMP_MAX_ON_MS        30000UL     // never run the pump longer than this in one go
 #define LIMIT_DEBOUNCE_MS     30
+
+// ---------- Demo mode (console: demo on) ----------------------------------------------
+// For the bench and the video: readings every 2 s, low output acted on after
+// 6 s instead of 10 minutes, auto-clean any time (2 min apart) instead of only
+// at dawn/dusk, and sunlight judged on the clean cell alone, so a lamp works
+// with no internet and no clock. Uploads still go out every 10 s.
+#define DEMO_READ_INTERVAL_MS 2000UL
+#define DEMO_PERSIST_S        6
+#define DEMO_WIRING_CLEAR_S   20
+#define DEMO_G_JUDGE_MIN      100.0f      // W/m²: a desk lamp is enough
+#define DEMO_CLEAN_GAP_MS     (2UL * 60UL * 1000UL)
 
 // ---------- I–V tracer -------------------------------------------------------------
 #define TRACER_MAX_POINTS     420

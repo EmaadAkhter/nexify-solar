@@ -35,6 +35,8 @@ struct DiagConfig {
   float rsRiseFault = 1.5f;     // series resistance 1.5× the clean baseline → wiring
   uint32_t ivMaxAgeS = 1800;    // an I–V sweep older than 30 min is not used
   uint32_t wiringClearS = 300;  // a wiring verdict holds until 5 min of normal output
+  bool trustCleanCell = false;  // demo/bench: the clean cell alone may say sunlight is normal
+                                // (a lamp indoors has no sky data or clear-sky curve to agree with)
 };
 
 struct DiagInputs {

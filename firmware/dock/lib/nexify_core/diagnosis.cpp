@@ -99,7 +99,7 @@ DiagResult Diagnosis::update(const DiagInputs &in) {
   if (lowSince_ == 0) lowSince_ = in.t;
   if (in.t - lowSince_ < c_.persistS) {
     r.verdict = NX_V_WATCHING; r.confidence = 50;
-    r.reason = "Output is low. Waiting 10 minutes in case it is a passing cloud.";
+    r.reason = "Output is low. Waiting a while in case it is a passing cloud.";
     last_ = r;
     return r;
   }
@@ -113,6 +113,7 @@ DiagResult Diagnosis::update(const DiagInputs &in) {
   } else if (in.gClearSky > 0 && in.gClean >= 0.85f * in.gClearSky) {
     sunlightNormal++;                        // offline: a clearly clear-sky day counts
   }
+  if (c_.trustCleanCell && !skySaysLow && sunlightNormal < 2) sunlightNormal = 2;
   if (sunlightNormal < 2) {
     if (skySaysLow) {
       r.verdict = NX_V_CLOUD; r.confidence = 55;
