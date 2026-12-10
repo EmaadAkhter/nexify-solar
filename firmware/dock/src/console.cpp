@@ -35,7 +35,7 @@ static void help() {
     "cal match              both cells clean: make twin read the same as clean\n"
     "cal baseline           panel and coupon just cleaned by hand: set dust + ratio baselines\n"
     "cal pr                 clean panel, good sun: make PR read 1.00\n"
-    "cal panel              clean panel, good sun: sweep and store Imp/Vmp and Rs baseline\n"
+    "cal panel              clean panel, good sun: sweep and learn Isc/Voc/Imp/Vmp and the Rs baseline\n"
     "cal clean              panel, both cells and dust window just cleaned, good light:\n"
     "                       cal match + cal baseline + cal pr in one step\n"
     "probe swap             swap which DS18B20 is panel / air\n"
@@ -124,13 +124,27 @@ static void run(String cmd) {
     } else Serial.println("need > 300 W/m2 and the panel on its load");
   }
   else if (cmd == "cal panel") {
-    if (appRunSweep(true)) {
+    if (app.last.gClean < 300) Serial.println("need > 300 W/m2 on the clean cell");
+    else if (appRunSweep(true)) {
+      // This panel's own Isc and Voc at STC, from the sweep and the light and
+      // temperature it was taken in, so the model fits it in dim light as well as bright.
       const IvSummary &s = app.sweep.summary;
-      settings.impStc = PANEL_ISC_STC * s.imp / s.isc;
-      settings.vmpStc = PANEL_VOC_STC * s.vmp / s.voc;
+      PvParams p = pvModel.params();
+      p.iscStc = 1; p.vocStc = 1;
+      PvModel unit(p);
+      float isc1 = unit.isc(app.sweep.g, app.sweep.tCell), voc1 = unit.voc(app.sweep.g, app.sweep.tCell);
+      if (isc1 > 0.1f && voc1 > 0.5f) {
+        p.vocStc = PANEL_VOC_STC; p.iscStc = PANEL_ISC_STC;
+        PvModel def(p);   // Voc's log term doesn't scale: solve with the config value, then correct the offset
+        settings.iscStc = s.isc / isc1;
+        settings.vocStc = PANEL_VOC_STC + (s.voc - def.voc(app.sweep.g, app.sweep.tCell)) / (1.0f + p.betaVoc * (app.sweep.tCell - 25.0f));
+      }
+      settings.impStc = settings.iscStc * s.imp / s.isc;
+      settings.vmpStc = settings.vocStc * s.vmp / s.voc;
       settings.rsBaseline = s.rsOhm;
       settingsSave(); appApplySettings();
-      Serial.printf("Imp_stc %.3f A, Vmp_stc %.2f V, Rs baseline %.3f ohm\n", settings.impStc, settings.vmpStc, settings.rsBaseline);
+      Serial.printf("Isc_stc %.3f A, Voc_stc %.2f V, Imp_stc %.3f A, Vmp_stc %.2f V, Rs baseline %.3f ohm\n",
+                    settings.iscStc, settings.vocStc, settings.impStc, settings.vmpStc, settings.rsBaseline);
     }
   }
   else if (cmd == "cal clean") { String m; appCalibrateClean(m); Serial.println(m); }

@@ -41,7 +41,7 @@ updates the dock firmware over the air.
 |---|---|
 | Stage 2 submission | Done |
 | Firmware, backend, web console | Built, tested on the PC and in CI, deployed |
-| Dock firmware | 0.7.0 |
+| Dock firmware | 0.8.0 |
 | Bench prototype | Being assembled: the firmware hasn't run on the real boards yet |
 | Next | Calibrate on the rig, measure the targets (5% alert, under 2 minutes to flag wiring) |
 

@@ -52,23 +52,37 @@ bool runIvSweep(IvSweep &out, float g, float tCell, float expectedPmax) {
   out.vocOpen = v;
   if (v < 2.0f) { out.error = "no panel voltage (night or open circuit)"; finish(); return false; }
 
-  // 2. Charge C1 and log as fast as the INA226 allows.
-  uint16_t n = 0;
+  // 2. Charge C1 and log as fast as the INA226 allows. The I²C reads take
+  // ~0.35 ms a point, and C1 takes 0.2 s (full sun) to 1.5 s (dim light) to
+  // reach Voc, so the buffer can fill first: then keep every other point and
+  // log at half the rate, so the curve always runs all the way to Voc.
+  uint16_t n = 0, stride = 1, skip = 0;
   uint32_t t0 = millis();
   tracerCharge(true);
   delayMicroseconds(200);
-  float lastV = -1; uint32_t stableSince = 0;
-  while (n < TRACER_MAX_POINTS) {
+  float refV = 0; uint32_t refT = 0;
+  bool stored = false;
+  for (;;) {
     if (!sensors.readPanelFast(v, i)) break;
-    vBuf[n] = v; iBuf[n] = i < 0 ? 0 : i; n++;
+    stored = false;
+    if (++skip >= stride) {
+      skip = 0;
+      if (n == TRACER_MAX_POINTS) {
+        for (uint16_t k = 0; k < n / 2; k++) { vBuf[k] = vBuf[2 * k]; iBuf[k] = iBuf[2 * k]; }
+        n /= 2; stride *= 2;
+      }
+      vBuf[n] = v; iBuf[n] = i < 0 ? 0 : i; n++;
+      stored = true;
+    }
     uint32_t el = millis() - t0;
-    // Stop once the voltage has stopped rising (C1 at Voc) or on timeout.
-    if (fabsf(v - lastV) < 0.02f) { if (!stableSince) stableSince = el; }
-    else stableSince = 0;
-    lastV = v;
-    if (stableSince && el - stableSince > 25 && v > 0.9f * out.vocOpen) break;
+    // C1 is at Voc once the voltage rises less than 30 mV in 20 ms (under ~15 mA into 9400 µF).
+    if (el - refT >= 20) {
+      if (v - refV < 0.03f && v > 0.9f * out.vocOpen) break;
+      refT = el; refV = v;
+    }
     if (el > TRACER_CHARGE_MAX_MS) break;
   }
+  if (!stored && n > 0 && n < TRACER_MAX_POINTS) { vBuf[n] = v; iBuf[n] = i < 0 ? 0 : i; n++; }   // keep the end point
   out.durationMs = millis() - t0;
   out.n = n;
 
@@ -82,6 +96,14 @@ bool runIvSweep(IvSweep &out, float g, float tCell, float expectedPmax) {
     if (vBuf[k] != vBuf[m - 1] || iBuf[k] != iBuf[m - 1]) { vBuf[m] = vBuf[k]; iBuf[m] = iBuf[k]; m++; }
   out.n = m;
   out.summary = analyseIv(vBuf, iBuf, m, work);
+  // The slope near Voc is the series resistance plus the cells' own diode slope,
+  // n·Ns·kT/q ÷ (Isc − I), which grows as the light fades (≈1.4 Ω in full sun,
+  // ≈5 Ω at 300 W/m²). Take that part off, so sweeps in any light compare with
+  // the clean-panel baseline. The fit runs over 1–12% of Isc: I ≈ 0.065 Isc.
+  if (out.summary.valid && out.summary.isc > 0.02f) {
+    float diodeV = 1.3f * 36 * 8.617e-5f * (tCell + 273.15f);
+    out.summary.rsOhm = max(0.0f, out.summary.rsOhm - diodeV / (0.935f * out.summary.isc));
+  }
   out.nOut = downsampleIv(vBuf, iBuf, m, out.vOut, out.iOut, TRACER_UPLOAD_POINTS);
   out.ok = out.summary.valid;
   if (!out.ok) out.error = "curve could not be read";

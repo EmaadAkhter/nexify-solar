@@ -150,6 +150,10 @@ jobs:
       - name: Build the control box firmware
         working-directory: firmware/controlbox
         run: pio run
+      - name: Whole-device simulation (real firmware on simulated chips, sun, dust and network)
+        # Needs ArduinoJson, which the dock build above fetched, and mbedTLS from the crypto step.
+        working-directory: firmware/dock
+        run: test/sim/run.sh
       - name: Keep the builds (for flashing or an OTA release)
         uses: actions/upload-artifact@v4
         with:

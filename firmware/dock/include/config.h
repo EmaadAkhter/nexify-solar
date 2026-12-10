@@ -70,7 +70,7 @@
 
 // ---------- I–V tracer -------------------------------------------------------------
 #define TRACER_MAX_POINTS     420
-#define TRACER_CHARGE_MAX_MS  600         // give up waiting for C1 to reach Voc
+#define TRACER_CHARGE_MAX_MS  2000        // give up waiting for C1 to reach Voc (≈1.5 s at 150 W/m²)
 #define TRACER_DISCHARGE_MS   1200        // ≈13 time constants of 10 Ω × 9400 µF
 #define TRACER_RELAY_SETTLE_MS 30
 #define TRACER_UPLOAD_POINTS  120

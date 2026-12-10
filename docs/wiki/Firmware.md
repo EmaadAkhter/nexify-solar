@@ -88,7 +88,16 @@ cd firmware/dock
 g++ -std=c++17 -Ilib/nexify_core test/host/test_core.cpp lib/nexify_core/*.cpp -o t && ./t
 g++ -std=c++17 -Itest/host/robot_sim/stub -Iinclude -Isrc -Ilib/nexify_core \
   test/host/robot_sim/robot_sim.cpp src/robot.cpp -o robot_sim && ./robot_sim
+test/sim/run.sh      # the whole dock, simulated (after pio run has fetched ArduinoJson)
 ```
+
+`test/sim` runs the real firmware, unchanged, on simulated chips (register by register),
+relay, tracer capacitor, carriage, panel, sun, clouds, dust, Wi-Fi and cloud API. Its
+scenarios bring the dock up and calibrate it the way [[Flashing and bring-up]] says, then
+put it through days of sun, cloud, dust storms, shade, wiring faults, a jammed carriage,
+power cuts and no internet, checking that it never cleans at night, never calls dust in the
+dark, stops at its switches and never trips its watchdog. More in
+[test/sim/README.md](https://github.com/EmaadAkhter/nexify-solar/blob/main/firmware/dock/test/sim/README.md).
 
 CI runs these and both PlatformIO builds on every pull request.
 
@@ -96,6 +105,7 @@ CI runs these and both PlatformIO builds on every pull request.
 
 | Version | What changed |
 |---|---|
+| 0.8.0 | Found by the whole-device simulation: the I–V sweep now always reaches Voc; the carriage stops the moment a limit switch closes; `cal panel` learns the panel's own Isc and Voc; no false reference-fault calls under passing clouds or false wiring calls from dim-light sweeps; the recovery check uses the PR seen in daylight; a stopped run is reported; boot and inventory events wait for the clock; no uploads before the time is set |
 | 0.7.0 | The ESP32's clock is kept through restarts and updates. With no clock the dock cleans at dusk seen by the cells, and dust needs both dust layers to agree |
 | 0.6.0 | Optional DS3231 clock module, `clock` commands, clock-vs-daylight check, demo mode switches itself off after 6 h |
 | 0.5.0 | Demo mode, `cal clean`, choice of cleaning order (`order dry\|spray`) |

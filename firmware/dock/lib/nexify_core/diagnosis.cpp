@@ -24,13 +24,17 @@ DiagResult Diagnosis::update(const DiagInputs &in) {
     bool clearSkyStrong = in.gClearSky > 400 && in.sunElevation > 15.0f;
     bool cellLow = in.gClean < c_.cloudFraction * in.gClearSky;
     bool skyLowToo = !skyKnown || in.gSky < c_.cloudFraction * in.gClearSky;
-    if (clearSkyStrong && cellLow && skyLowToo) {
-      r.verdict = NX_V_CLOUD; r.confidence = skyKnown ? 85 : 60;
-      r.reason = "Sunlight is low and the sky data agrees: cloud. No action.";
+    // A covered clean cell reads less than its twin beside it; a cloud dims both.
+    // (The hourly sky data can't see a passing cloud, so it can't tell them apart.)
+    bool twinSeesMore = in.gTwin > 1.15f * in.gClean + 20.0f;
+    if (clearSkyStrong && cellLow && (skyLowToo || !twinSeesMore)) {
+      r.verdict = NX_V_CLOUD; r.confidence = skyKnown ? (skyLowToo ? 85 : 50) : 60;
+      r.reason = skyLowToo ? "Sunlight is low and the sky data agrees: cloud. No action."
+                           : "Both reference cells see less sun than the sky data: a passing cloud. No action.";
     } else if (clearSkyStrong && cellLow && !skyLowToo) {
-      // Clean cell says dark, sky data says bright: the clean cell may be dirty or covered.
+      // Clean cell says dark, sky data and the twin cell say bright: the clean cell is dirty or covered.
       r.verdict = NX_V_REF_FAULT; r.confidence = 55;
-      r.reason = "The clean reference reads far below the sky data. Check that cell.";
+      r.reason = "The clean reference reads far below the sky data and its twin. Check that cell.";
     } else {
       r.verdict = NX_V_LOW_LIGHT; r.confidence = 100;
       r.reason = "Too little sunlight to judge the panel.";
@@ -140,7 +144,7 @@ DiagResult Diagnosis::update(const DiagInputs &in) {
   if (!isnan(in.dustIndex) && in.dustIndex > c_.dustIndexDusty) dustVotes++;
   bool shade = in.ivFresh && in.iv.valid && in.iv.humps >= 2;
   bool resist = in.ivFresh && in.iv.valid && in.rsBaseline > 0 &&
-                in.iv.rsOhm > c_.rsRiseFault * in.rsBaseline;
+                in.iv.rsOhm > c_.rsRiseFault * in.rsBaseline && in.iv.rsOhm > in.rsBaseline + c_.rsRiseMinOhm;
 
   if (alone) {
     if (dustVotes == 2 && !shade) {

@@ -281,7 +281,7 @@ void cloudTick() {
   // limit switches, so the main loop may talk to the network, but only
   // briefly: every 10 s, a short upload whose reply can carry "stop".
   if (robotBusy()) {
-    if (cloudWifiUp() && identityHasV2Key() && now - lastCmdPoll > CMD_POLL_MS) {
+    if (cloudWifiUp() && identityHasV2Key() && cloudTimeOk() && now - lastCmdPoll > CMD_POLL_MS) {
       lastCmdPoll = now; watchdogFeed();
       std::vector<String> batch;
       batch.swap(pending);
@@ -313,6 +313,9 @@ void cloudTick() {
   }
 
   if (now - lastUpload < UPLOAD_INTERVAL_MS) return;
+  // Uploads are signed with the time: until internet time arrives (a few
+  // seconds after Wi-Fi), the API would refuse them. Keep them for later.
+  if (!cloudTimeOk()) return;
   lastUpload = now;
   watchdogFeed();
   if (flushDiskChunk()) return;            // catch up on old data first, one chunk per tick

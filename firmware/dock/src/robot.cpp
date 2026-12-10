@@ -188,8 +188,16 @@ static void robotTask(void *) {
         } else if (inState > TRAVEL_TIMEOUT_MS) fault("mist pass back: dock switch not reached");
         break;
       case NX_R_ABORTING:
-        if (dbPark) { stopAll(); setState(NX_R_DOCKED, 0); }
-        else if (inState > HOMING_TIMEOUT_MS) fault("abort: dock switch not reached");
+        if (dbPark) {
+          // Home after a Stop: the run is over (the main loop reports it as aborted).
+          stopAll();
+          portENTER_CRITICAL(&mux);
+          st.lastRunMs = millis() - st.runStartedMs;
+          portEXIT_CRITICAL(&mux);
+          setState(NX_R_DOCKED, 0);
+          runFinished = true;
+          Serial.println("[robot] stopped run, docked");
+        } else if (inState > HOMING_TIMEOUT_MS) fault("abort: dock switch not reached");
         break;
       case NX_R_DOCKED:
       case NX_R_FAULT:
@@ -205,7 +213,13 @@ static void robotTask(void *) {
     }
     // A moving carriage must never press into the switch it is heading for.
     if ((targetDuty > 0 && dbFar) || (targetDuty < 0 && dbPark)) { targetDuty = 0; }
-    rampDrive(dt);
+    // Cut the motor the moment the switch ahead closes, without waiting for the
+    // 30 ms debounce (the state machine still moves on only on the debounced
+    // switch). At 0.2 m/s the debounce alone would carry it ~7 mm past the switch.
+    bool blocked = ((targetDuty > 0 || driveGet() > 0) && farPressed()) ||
+                   ((targetDuty < 0 || driveGet() < 0) && parkPressed());
+    if (blocked) { currentDuty = 0; if (driveGet() != 0) driveSet(0); }
+    else rampDrive(dt);
     vTaskDelay(pdMS_TO_TICKS(5));
   }
 }
