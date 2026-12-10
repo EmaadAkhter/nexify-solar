@@ -110,7 +110,9 @@ jobs:
     name: Firmware (ESP32)
     needs: changes
     if: needs.changes.outputs.firmware == 'true'
-    runs-on: ubuntu-latest
+    # 24.04 ships mbedTLS 2.28, the same major version as the ESP32 Arduino core the boards
+    # use (espressif32 6.x). Newer images ship mbedTLS 3, whose API differs.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Host tests (decision engine, panel model, sun, I-V analysis)

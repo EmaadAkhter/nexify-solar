@@ -145,7 +145,10 @@ cd web && npm install && npm run dev     # http://localhost:3000, runs on a simu
     build artifacts.
   - Python scripts: compile check.
 
-  A final **CI passed** check sums them up, and main only accepts merges once it's green.
+  A final **CI passed** check sums them up. To make GitHub refuse a merge until it's green,
+  add a branch rule (Settings → Rules → Rulesets → target `main` → *Require status checks to
+  pass* → **CI passed**). On a private repo this needs GitHub Pro, which is free with the
+  GitHub Student Developer Pack.
 - **Deploys:** merging to `main` redeploys the website on Vercel (every PR also gets a preview
   link) and the API on Render.
 - **Dock firmware** reaches docks over the air: bump `FW_VERSION`, run `release_fw.py`, then
