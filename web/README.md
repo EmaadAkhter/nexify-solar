@@ -34,7 +34,7 @@ fallback.
 ## Connect the real dock (Rust backend, firmware 0.2+)
 
 1. Run the backend (see [backend/README.md](../backend/README.md)), e.g. `docker compose up -d` in `backend/`.
-   Hosted: [DEPLOY.md](../DEPLOY.md) (CockroachDB Cloud, Fly.io, Vercel).
+   Hosted: [docs/deployment.md](../docs/deployment.md) (CockroachDB Cloud, Fly.io, Vercel).
 2. Set `NEXIFY_API_URL` (the backend's address), `NEXIFY_API_TOKEN` (its `CONSOLE_TOKEN`) and
    `CONSOLE_PASSWORD` for the web app. The token stays on the server.
 3. Provision the dock with `backend/scripts/provision.py`, pair the control box, then on the box

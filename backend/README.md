@@ -33,7 +33,7 @@ For development without Docker for the API: start `cockroach` and `nats` from th
 ## Deploy
 
 CockroachDB Cloud + Fly.io (`fly.toml`, `Dockerfile.fly`: the API and a NATS server on one
-machine) + Vercel for the website. Step by step: [../DEPLOY.md](../DEPLOY.md).
+machine) + Vercel for the website. Step by step: [../docs/deployment.md](../docs/deployment.md).
 
 ## Settings
 
@@ -55,7 +55,7 @@ machine) + Vercel for the website. Step by step: [../DEPLOY.md](../DEPLOY.md).
 | `ROLLUP_FLUSH_MS` | how often rollups are written, default 3000 (15000 on Fly) |
 | `RESEND_API_KEY`, `ALERT_EMAIL_FROM` | email alerts through Resend (optional) |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM`, `TWILIO_WHATSAPP_FROM` | SMS and WhatsApp alerts through Twilio (optional) |
-| `MQTT_URL`, `MQTT_CA_CERT`, `MQTT_CA_KEY` | MQTT over TLS for docks (optional; see `DEPLOY.md`). Also `MQTT_DEVICE_URL`, `MQTT_SERVER_CA`, `MQTT_USERNAME`, `MQTT_PASSWORD` |
+| `MQTT_URL`, `MQTT_CA_CERT`, `MQTT_CA_KEY` | MQTT over TLS for docks (optional; see `docs/deployment.md`). Also `MQTT_DEVICE_URL`, `MQTT_SERVER_CA`, `MQTT_USERNAME`, `MQTT_PASSWORD` |
 
 ## How data flows
 

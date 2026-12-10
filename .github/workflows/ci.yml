@@ -1,0 +1,188 @@
+# Checks every pull request before it can be merged into main, and every push to main.
+# Only the parts a change touches are checked; the "CI passed" job at the end is the one
+# to require in the branch rules (Settings → Rules), because it always reports.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+      web: ${{ steps.diff.outputs.web }}
+      firmware: ${{ steps.diff.outputs.firmware }}
+      scripts: ${{ steps.diff.outputs.scripts }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        name: Compare with the base branch
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            # Pushes to main and manual runs check everything.
+            for k in backend web firmware scripts; do echo "$k=true" >> "$GITHUB_OUTPUT"; done
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE_SHA" HEAD)
+          echo "$files"
+          has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
+          ci='^\.github/workflows/'
+          echo "backend=$(has "^backend/|$ci")"       >> "$GITHUB_OUTPUT"
+          echo "web=$(has "^web/|$ci")"               >> "$GITHUB_OUTPUT"
+          echo "firmware=$(has "^firmware/|$ci")"     >> "$GITHUB_OUTPUT"
+          echo "scripts=$(has "\.py$|$ci")"           >> "$GITHUB_OUTPUT"
+
+  backend:
+    name: Backend (Rust)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      CARGO_TERM_COLOR: always
+      NEXIFY_TEST_DATABASE_URL: postgresql://root@127.0.0.1:26257/nexify?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - name: Start CockroachDB (for the store's live tests)
+        run: |
+          docker run -d --name crdb -p 26257:26257 cockroachdb/cockroach:latest-v25.4 start-single-node --insecure
+          for i in $(seq 1 30); do
+            docker exec crdb ./cockroach sql --insecure -e "CREATE DATABASE IF NOT EXISTS nexify" && break
+            sleep 2
+          done
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Lint (clippy, warnings are errors)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked
+
+  web:
+    name: Website and console (Next.js)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Production build (simulated data, no secrets)
+        run: npm run build
+
+  firmware:
+    name: Firmware (ESP32)
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    # 24.04 ships mbedTLS 2.28, the same major version as the ESP32 Arduino core the boards
+    # use (espressif32 6.x). Newer images ship mbedTLS 3, whose API differs.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host tests (decision engine, panel model, sun, I-V analysis)
+        working-directory: firmware/dock
+        run: |
+          g++ -std=c++17 -O1 -Wall -Werror -Ilib/nexify_core test/host/test_core.cpp lib/nexify_core/*.cpp -o test_core
+          ./test_core
+      - name: Robot simulation (both cleaning orders, homing, Stop)
+        working-directory: firmware/dock
+        run: |
+          g++ -std=c++17 -Wall -Werror -Itest/host/robot_sim/stub -Iinclude -Isrc -Ilib/nexify_core \
+            test/host/robot_sim/robot_sim.cpp src/robot.cpp -o robot_sim
+          ./robot_sim
+      - name: Crypto tests (X25519 vectors, upload signature)
+        working-directory: firmware/common/test
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libmbedtls-dev
+          g++ -std=c++17 -I.. test_crypto.cpp -lmbedcrypto -o test_crypto
+          ./test_crypto
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            firmware/dock/.pio/libdeps
+            firmware/controlbox/.pio/libdeps
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/*/platformio.ini') }}
+      - name: Install PlatformIO
+        run: pip install --quiet platformio
+      - name: Build the dock firmware
+        working-directory: firmware/dock
+        run: pio run
+      - name: Build the control box firmware
+        working-directory: firmware/controlbox
+        run: pio run
+      - name: Keep the builds (for flashing or an OTA release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ github.sha }}
+          retention-days: 30
+          path: |
+            firmware/dock/.pio/build/dock/firmware.bin
+            firmware/controlbox/.pio/build/controlbox/firmware.bin
+
+  scripts:
+    name: Python scripts
+    needs: changes
+    if: needs.changes.outputs.scripts == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Byte-compile every script
+        run: python -m compileall -q backend/scripts web/scripts hardware/cad/fusion-script
+
+  ci-ok:
+    name: CI passed
+    if: always()
+    needs: [changes, backend, web, firmware, scripts]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All needed checks passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) echo "A check did not pass ($r)."; exit 1 ;; esac
+          done

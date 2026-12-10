@@ -1,0 +1,51 @@
+Step 0: parameters PROTOTYPE (54 added, 0 kept as they were)
+Step 1 (v3): 1 module(s), C-purlins, 6 legs with bracing, cable run to sensor head
+Step 2: rails 1595 mm long, 8 brackets (dock brackets 4 mm)
+Step 2 (v3): rail end caps, 16 bracket bolts
+Step 3: beam 780 mm at Z 72.5-112.5
+Step 4 (v2): end blocks, 2 drive motors with belts, brush motor with belt, panniers
+Step 5 (v7): brush with 71 bristle discs (71 bodies in the component)
+Step 6 (v7): 4 nozzles, tank 220 mm long = 0.47 L inside (Y 56-276), pump beside it, hoses to the spray bar
+Step 7 (v3): cover raised to 30 mm so the brush shows; status display, LED bar, logo
+Step 8 (v2): dock with framed 12 V panel, contact springs, refill nozzle
+Step 8 (v7): hollow reservoir 5.9 L inside (filled 5.0 L), gasketed lid, refill pump, hose with inline check valve, drip tray with leak probes
+Step 9: reference zone X 1010-1240; flange 25 mm; cells 140 x 140 mm
+WARNING: material white not found for SEN_VentMembrane
+Step 10: sensor head 200 x 120 x 75 mm at Z -155
+Step 10 (v2): lid screws and label
+Step 11: control box 250 x 60 x 180 mm, display cut-out 156 x 88 mm
+Step 11 (v2): bezel
+Step 14 (v5): wall side unit - plain wall 2220 x 1250 mm parallel to the row, DC + data cable from the sensor head to the control box
+Step 15 (v6): 13 name plates for the labelled component view (component LABELS; the eye icon switches it on and off)
+MOVEMENT SWEEP: 14 carriage positions from X 85 to 1455 mm (every 125 mm plus the named stations)
+  real clashes: NONE at any position
+  accepted press fits (hose ends on barbs, gasket under the lid; each under 0.5 cm3): DCK_Hose / DCK_HoseA 0.01; DCK_Hose_Up / DCK_RefillNozzle 0.01; DCK_LidGasket / DCK_Reservoir_5L 0.01; SPR_HoseFeed_H / SPR_HoseFeed_V 0.09; SPR_HoseFeed_H / SPR_Pump 0.10
+  BRISTLES at panel centre: 71 discs, overlap into glass/frame 11.8 cm3 measured vs 11.7 cm3 expected (101 %) -> OK, the overlaps are the intended 2.5 mm bristle compression
+  the bristle overlaps are accepted ONLY against glass, frame, grid and reference cells; a bristle touching anything else is reported as a real clash
+CARRIAGE MASS (target <= 7.0 kg)
+  modelled in CAD: 5.80 kg   +  allowance for what is not modelled: 0.27 kg   =  6.07 kg
+  margin to target: +0.93 kg (13 %) -> OK
+  modelled: beam (catalogue 0.95 kg/m), 2 end blocks with 4 wheels + 4 guide rollers, 3 gear motors with belts, battery, PCB + ESP32 + 2 motor drivers + buck, brush (tube core, hubs, bristle discs, shaft), spray bar, nozzles, tank WITH 0.47 kg water, pump, hoses, cover, main cable run
+  allowances (estimates): fasteners M3-M5 (about 70 pcs) 0.10 kg; wire ends, connectors, cable ties, remaining harness 0.10 kg; water in the spray bar, nozzles and hoses 0.07 kg
+  by sub-assembly: CAR_EndBlocks 2.60, COV_Cover 0.87, SPR_Water 0.84, BRU_Brush 0.76, CAR_Beam 0.74
+  heaviest bodies: ELE_Battery 0.85, COV_Shell 0.84, CAR_Beam 0.74, SPR_Tank_05L 0.59, BRU_Roller 0.29, SPR_Pump 0.20
+  per-body list with volume and density: mass_report.csv in the script folder. Bristle density (300 kg/m3) and the 2040 catalogue mass are assumptions: weigh a real brush and beam.
+WATER SYSTEM
+  onboard tank: 220 mm long, 0.47 L inside, carried full = 0.47 kg water + 0.13 kg tank (this is the 0.5 L tank, NOT the 5 L reservoir)
+  dock reservoir: 5.9 L inside, filled with 5.0 L (85 % full, 15 % air headroom), hollow 3 mm polypropylene with gasketed lid
+  reservoir empty 0.49 kg, water 4.99 kg, FILLED 5.49 kg (hung from two steel hangers under the dock; it adds to the dock load in FEA study S4)
+  refill path: dock pump on the reservoir lid -> hose with inline check valve -> brass nozzle -> port on the carriage front -> onboard tank; lift about 203 mm (water level to nozzle), a 12 V diaphragm pump manages 2 m, so it is not a problem
+  alignment when docked: nozzle and carriage port are both at Y 70, Z 92.5 mm (offset 0.0 mm), tip gap 0.2 mm; the port opens straight into the tank (tank Y range 56-276, Z range 44-108)
+  leak protection modelled: gasketed lid, 15 % air headroom, inline check valve, drip tray (1.0 L) with 2 leak probes -> pump off + alarm.
+  NOT contained: the tray holds only 1.0 L of a possible 5 L spill, so the leak probes must stop the pump early. Also add (not modelled): dust cap on the carriage port, level sensor in the reservoir, UV-stable tank.
+  use rate (estimate): spray 0.3-0.6 L/min, one 1 m panel pass at 5 cm/s = 20 s = 0.1-0.2 L -> the onboard tank covers 2-4 passes, the 5 L reservoir refills it about 10 times.
+Step 12: 318 bodies in 14 components tilted 18.0 deg and raised 400 mm
+Joint: carriage slider along X created, travel limited to -415 ... 955 mm from the display position
+Joint: brush revolute created
+Joint: reference flip lid revolute (0-110 deg) created
+Appearances applied to 531 bodies
+Picture saved: SolarRobot_overall.png
+Picture saved: SolarRobot_components.png
+File saved: SolarRobot_assembly.step
+File saved: SolarRobot_assembly.f3d
+

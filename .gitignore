@@ -12,3 +12,5 @@ out/
 .DS_Store
 __pycache__/
 backend/deploy/mqtt/certs/
+# TypeScript incremental build info
+*.tsbuildinfo
