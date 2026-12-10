@@ -3,6 +3,8 @@
 #include <time.h>
 #include <sys/time.h>
 #include <esp_sntp.h>
+#include <esp_system.h>
+#include <esp_attr.h>
 #include "pins.h"
 #include "config.h"
 #include "rtc_codec.h"
@@ -11,8 +13,15 @@ static const uint8_t REG_TIME = 0x00, REG_CONTROL = 0x0E, REG_STATUS = 0x0F;
 static const uint8_t CTRL_EOSC = 0x80;   // 1 = oscillator stops on battery
 static const uint8_t STAT_OSF = 0x80;    // 1 = oscillator stopped at some point: time is not valid
 
-static bool present = false, lostPower = false, wroteFromNtp = false;
+static bool present = false, lostPower = false, wroteFromNtp = false, kept = false;
 static ClockSource source = CLOCK_NONE;
+
+// The ESP32's own clock keeps running through a software restart, a crash or a
+// watchdog reset (ESP-IDF keeps the time in the RTC block), and only a power
+// cut clears it. Where the time came from is kept beside it, in RTC memory.
+RTC_NOINIT_ATTR static uint32_t keptMagic;
+RTC_NOINIT_ATTR static uint8_t keptSource;
+static const uint32_t KEPT_MAGIC = 0x4E58434BUL;   // "NXCK"
 static bool timeSet = false;
 static volatile bool ntpSynced = false;
 
@@ -48,6 +57,15 @@ static bool writeChip(uint32_t epoch) {
 static void setSource(ClockSource s) {
   if (s != source || s == CLOCK_MANUAL) timeSet = true;
   source = s;
+  kept = false;
+  keptSource = (uint8_t)s;
+  keptMagic = KEPT_MAGIC;
+}
+
+// Restarts after which the ESP32's clock is known to have kept running.
+static bool clockSurvived(esp_reset_reason_t why) {
+  return why == ESP_RST_SW || why == ESP_RST_PANIC || why == ESP_RST_INT_WDT ||
+         why == ESP_RST_TASK_WDT || why == ESP_RST_DEEPSLEEP;
 }
 
 // Runs in the SNTP task: only raise a flag, the I²C write happens in loop().
@@ -58,16 +76,34 @@ void rtcBegin() {
   tzset();
   sntp_set_time_sync_notification_cb(onSntp);
 
+  // 1. The ESP32's own clock, if it was set before a software restart.
+  if (time(nullptr) > 1700000000) {
+    if (clockSurvived(esp_reset_reason()) && keptMagic == KEPT_MAGIC &&
+        keptSource > CLOCK_NONE && keptSource <= CLOCK_MANUAL) {
+      source = (ClockSource)keptSource;
+      kept = true;
+      timeSet = true;
+      Serial.printf("[clock] kept through the restart: %s (from %s)\n", rtcLocalStamp().c_str(), rtcSourceName());
+    } else {
+      timeval zero = {0, 0};             // a brownout or reset button may have stopped it: don't trust it
+      settimeofday(&zero, nullptr);
+    }
+  }
+
+  // 2. The DS3231, if fitted.
   uint8_t st;
   present = readRegs(REG_STATUS, &st, 1);
   if (!present) {
-    Serial.println("[clock] no DS3231 at 0x68: time comes from the internet only");
+    if (!kept) Serial.println("[clock] no DS3231 at 0x68: waiting for internet time or 'clock set'");
     return;
   }
   lostPower = st & STAT_OSF;
   uint8_t r[7];
   uint32_t t;
-  if (lostPower) {
+  if (kept) {
+    // The running clock is at least as good as the chip: if the chip had stopped, set it from the clock.
+    if (lostPower && writeChip((uint32_t)time(nullptr))) Serial.println("[clock] DS3231 had stopped: set from the kept time");
+  } else if (lostPower) {
     Serial.println("[clock] DS3231 lost power (coin cell flat or missing): waiting for internet time or 'clock set'");
   } else if (readRegs(REG_TIME, r, 7) && rtcDecode(r, t)) {
     timeval tv = {(time_t)t, 0};
@@ -91,6 +127,7 @@ void rtcTick() {
 }
 
 bool rtcPresent() { return present; }
+bool rtcKept() { return kept; }
 bool rtcLostPower() { return lostPower; }
 ClockSource rtcSource() { return source; }
 
@@ -140,8 +177,9 @@ String rtcLocalStamp() {
 }
 
 void rtcPrint(Stream &s) {
-  s.printf("time       %s (from %s)\n", rtcLocalStamp().c_str(), rtcSourceName());
-  if (!present) s.println("DS3231     not fitted: time is lost at every power cut until Wi-Fi is back");
+  s.printf("time       %s (from %s%s)\n", rtcLocalStamp().c_str(), rtcSourceName(), kept ? ", kept through a restart" : "");
+  if (source != CLOCK_NONE) s.println("ESP32      its own clock keeps this time while powered, through restarts and updates");
+  if (!present) s.println("DS3231     not fitted: a power cut clears the time until Wi-Fi is back or 'clock set'");
   else {
     uint8_t r[7];
     uint32_t t = 0;

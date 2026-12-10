@@ -99,22 +99,43 @@ Passes with the pump on run slower (`DRIVE_DUTY_WET`).
 
 ## Clock: why the dock never cleans at night
 
-The dock works out where the sun is from the time of day. It only judges dust with the sun at
-least 5° up and the clean cell seeing at least 300 W/m², and it only starts a clean by itself
-in the dawn/dusk window. So at night every reading is "low light" and nothing is cleaned.
+Night can't be mistaken for dust, with or without a clock: the dock only judges dust when the
+clean reference cell sees at least 300 W/m², and at night it reads about 0. The clock decides
+*when* to clean: the dock starts a clean by itself only in the dawn/dusk window (sun 12° to
+−4°), when the glass is cool and the panel makes little.
 
-The time comes from:
+The time comes from, best first:
 
 1. **The internet (NTP)**, whenever Wi-Fi is up. Re-checked every hour.
-2. **A DS3231 clock module (optional, about ₹150)** on the same I²C wires as the INA226 and
+2. **The ESP32's own clock.** Once the internet or `clock set` has set it, it keeps counting
+   (crystal-accurate, under a second a day) for as long as the board has power, through
+   software restarts, crashes, watchdog resets and firmware updates. A power cut, a brownout
+   or the EN button clears it, because the clock may have stopped.
+3. **A DS3231 clock module (optional, about ₹150)** on the same I²C wires as the INA226 and
    ADS1115: VCC → 3.3 V, GND → GND, SDA → GPIO 21, SCL → GPIO 22. No code library needed.
    It keeps time through power cuts on its coin cell and is set from the internet whenever
-   Wi-Fi is up. It is what lets a dock with no internet still clean at dawn and dusk.
-3. **By hand**: `clock set 2026-12-10 18:45` (local time, 24-hour), for a site that never goes
-   online. Without a DS3231 this is lost at the next power cut.
+   Wi-Fi is up.
+4. **By hand**: `clock set 2026-12-10 18:45` (local time, 24-hour), for a site that never goes
+   online. It then holds as in 2, and is saved in the DS3231 if one is fitted.
 
-With no clock at all, the dock judges sunlight on the cells alone and **never cleans by
-itself**; a clean from the control box, the website or the console still works.
+### With no clock at all: dusk seen by the cells
+
+No internet, no module, not set by hand (or a power cut cleared it): the dock still works.
+
+- **Sunlight** is judged on the clean cell alone. With nothing to cross-check it against,
+  dust is called only when the twin cell **and** the dust sensor both see it. The dust sensor
+  has its own light and doesn't depend on the clean cell, so one faulty sensor still can't
+  start a clean (`aloneNeedsBothLayers` in `DiagConfig`).
+- **Cleaning** happens at dusk as the cells see it (`lib/nexify_core/dusk.cpp`): after a real
+  night (4 h of dark) and a morning, at least 8 h later, the clean cell's light falls under
+  30 W/m² and stays there for 20 minutes while it keeps getting darker. A flat, dim spell
+  (a storm) doesn't count, and car lights or a torch at night don't break the night.
+- Because it needs to see a whole day first, a dock started in daylight cleans at the *next*
+  day's dusk at the earliest. `status` shows the light phase (`waiting for a full night`,
+  `night`, `day, morning … ago`, `evening`).
+
+In tests with the sun model for Mumbai (December and June, clear and overcast), dusk is seen
+with the sun between about 10° and −1°: inside the same window the clock uses.
 
 `clock` shows the time, where it came from and the module's state. The dock also checks the
 clock against the cells: if the clock says the sun is below the horizon while the clean cell
@@ -134,10 +155,11 @@ Low PR for 10 minutes → look at the evidence: twin/clean ratio and the dust se
 humps in the last I–V curve (shade), series resistance rise (wiring). A sudden step with
 steady sunlight skips the 10 minutes (wiring in under 2 min). The panel is blamed only when
 two sunlight sources agree (clean cell + Open-Meteo, or the clear-sky model on a clear day).
-When sources disagree the verdict is "uncertain" and nothing is cleaned.
+When sources disagree the verdict is "uncertain" and nothing is cleaned. With no clock and no
+internet there is no second source: then both dust layers must agree (see Clock above).
 
 Dust with ≥ 5% loss → cleaning is planned for the next dawn/dusk window (sun 12° to −4°),
-never twice within 12 h. Dry pass, then a mist pass only if the dust sensor still sees dust
+or for dusk seen by the cells when there is no clock, never twice within 12 h. Dry pass, then a mist pass only if the dust sensor still sees dust
 (or spray first, with `order spray`).
 After each clean the layers re-baseline, and the next 5 bright readings check that the output
 came back. If it didn't, the cause was not dust and a `recovery` event says so.
@@ -155,8 +177,8 @@ came back. If it didn't, the cause was not dust and a `recovery` event says so.
 
 ## Tests without a board
 
-The decision engine, panel model, sun position, I–V analysis, clock-chip date maths and the
-clock-vs-daylight check are plain C++:
+The decision engine, panel model, sun position, I–V analysis, clock-chip date maths, the
+clock-vs-daylight check and dusk detection are plain C++:
 
 ```
 cd firmware/dock

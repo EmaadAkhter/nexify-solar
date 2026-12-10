@@ -84,7 +84,7 @@ export default function HowItWorks() {
         <div className={s.split}>
           <div className={s.prose}>
             <h2>Three rules that stop false alarms</h2>
-            <p><b>Two-source rule.</b> The panel is blamed only when at least two independent sunlight sources agree the light was normal.</p>
+            <p><b>Two-source rule.</b> The panel is blamed only when at least two independent sunlight sources agree the light was normal. Offline with no clock, both dust sensors must agree instead.</p>
             <p><b>Persistence filter.</b> Output has to stay low for 10 minutes, so a passing cloud never triggers anything. A big step with steady sunlight skips the filter, which is how a wiring fault is flagged in under two minutes.</p>
             <p><b>Fail-safe default.</b> When sources disagree the verdict is &ldquo;uncertain&rdquo;. It keeps logging and never starts a clean on one sensor&apos;s word.</p>
           </div>

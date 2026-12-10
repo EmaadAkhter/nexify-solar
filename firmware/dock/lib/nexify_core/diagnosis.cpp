@@ -114,6 +114,14 @@ DiagResult Diagnosis::update(const DiagInputs &in) {
     sunlightNormal++;                        // offline: a clearly clear-sky day counts
   }
   if (c_.trustCleanCell && !skySaysLow && sunlightNormal < 2) sunlightNormal = 2;
+  // No clock and no internet: there is no second source to ask. The clean cell is
+  // trusted only for a dust call that the dust sensor, which has its own light
+  // and doesn't depend on the clean cell, agrees with.
+  bool alone = false;
+  if (sunlightNormal < 2 && !skyKnown && !(in.gClearSky > 0) && c_.aloneNeedsBothLayers) {
+    sunlightNormal = 2;
+    alone = true;
+  }
   if (sunlightNormal < 2) {
     if (skySaysLow) {
       r.verdict = NX_V_CLOUD; r.confidence = 55;
@@ -134,7 +142,15 @@ DiagResult Diagnosis::update(const DiagInputs &in) {
   bool resist = in.ivFresh && in.iv.valid && in.rsBaseline > 0 &&
                 in.iv.rsOhm > c_.rsRiseFault * in.rsBaseline;
 
-  if (dustVotes == 2 && !shade) {
+  if (alone) {
+    if (dustVotes == 2 && !shade) {
+      r.verdict = NX_V_DUST; r.confidence = 75;
+      r.reason = "No clock or internet to cross-check the sunlight, but the twin cell and the dust sensor both see dust.";
+    } else {
+      r.verdict = NX_V_UNCERTAIN; r.confidence = 30;
+      r.reason = "Output is low, with no clock or internet to cross-check the sunlight. Logging, no action.";
+    }
+  } else if (dustVotes == 2 && !shade) {
     r.verdict = NX_V_DUST; r.confidence = 90;
     r.reason = "Sunlight is normal, the twin cell and the dust sensor both see dust.";
   } else if (dustVotes == 1 && !shade && !resist) {

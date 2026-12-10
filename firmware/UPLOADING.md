@@ -136,8 +136,9 @@ order is `scan`, `status`, `relay on` / `relay off` (listen for the click), `out
 Then type `clock`. Once Wi-Fi is up it should show today's date and time "from internet". If
 a DS3231 clock module is fitted, it also says "fitted", and after a power cut with no Wi-Fi
 the time still comes back "from clock module". With no internet and no module, set it by
-hand: `clock set 2026-12-10 18:45` (local time, 24-hour). Without a clock the dock never
-cleans by itself (see [Clock](README.md#clock-why-the-dock-never-cleans-at-night)).
+hand: `clock set 2026-12-10 18:45` (local time, 24-hour). It then holds until the next power
+cut. With no clock at all, the dock cleans at dusk as its cells see it, from the second
+evening on (see [Clock](README.md#clock-why-the-dock-never-cleans-at-night)).
 
 For a bench demo or a video:
 ```

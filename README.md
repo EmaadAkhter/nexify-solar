@@ -51,12 +51,12 @@ panel should make (the performance ratio, PR).
 | Rule | Why |
 |---|---|
 | **Persistence filter:** output must stay low for 10 minutes | Passing clouds don't trigger anything |
-| **Two-source rule:** the panel is only blamed when two sunlight sources agree | One faulty sensor can't start a clean |
+| **Two-source rule:** the panel is only blamed when two sunlight sources agree (offline with no clock: both dust layers must agree instead) | One faulty sensor can't start a clean |
 | **Impossible reading:** PR above 1.05 means a reference is dirty or broken | The system checks itself |
 | **Sudden step:** a big drop in steady sunlight skips the filter | Wiring faults are flagged in under 2 minutes |
 | **Cause:** twin-cell ratio and dust sensor → dust; a stepped I-V curve → shade; rising series resistance → wiring | Names a cause, not just a loss |
 | **Fail-safe:** when the evidence disagrees, the verdict is "uncertain" and nothing is cleaned | No wasted water |
-| **Daylight only:** dust is judged only with the sun 5° up and 300 W/m² on the cell; automatic cleans run only at dawn or dusk, and only with a clock (internet time or an optional DS3231 module) that agrees with the daylight | It never "sees dust" at night or cleans in the dark |
+| **Daylight only:** dust is judged only with 300 W/m² on the clean cell; automatic cleans run only at dawn or dusk, by a clock that agrees with the daylight (internet, the ESP32's own clock or an optional DS3231), or with no clock at dusk as the cells see it | It never "sees dust" at night or cleans in the dark |
 
 After every clean the references re-baseline and the next readings check that the output came
 back. If it didn't, the cause wasn't dust, and the case file says so.

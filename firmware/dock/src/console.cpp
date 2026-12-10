@@ -138,7 +138,8 @@ static void run(String cmd) {
     rtcPrint(Serial);
     if (app.clockSuspect) Serial.println("check      the clock says night while the cells see full sun: not trusted for cleaning.\n"
                                          "           Fix the time (Wi-Fi or 'clock set') or SITE_LAT/LON/TZ_INFO in config.h.");
-    else if (rtcSource() == CLOCK_NONE) Serial.println("check      no clock: the dock judges on the cells alone and never cleans by itself");
+    else if (rtcSource() == CLOCK_NONE) Serial.println("check      no clock: sunlight judged on the cells (dust needs both dust layers),\n"
+                                                       "           cleaning at dusk as the cells see it");
     else Serial.println("check      clock agrees with the daylight");
   }
   else if (startsWith(cmd, "clock set ")) {

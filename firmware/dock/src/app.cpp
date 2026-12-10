@@ -10,6 +10,8 @@
 #include "compat.h"
 #include "rtc.h"
 #include "clock_check.h"
+#include "dusk.h"
+#include <esp_timer.h>
 
 AppState app;
 PvModel pvModel;
@@ -19,10 +21,14 @@ static uint32_t lastRead = 0, lastRecord = 0, lastLink = 0;
 static NxVerdict lastEventVerdict = NX_V_STARTING;
 static NxRobotState lastRobotState = NX_R_DOCKED;
 static ClockCheck clockCheck;
+static DuskDetector dusk;             // day/night/dusk from the clean cell, for a dock with no clock
+static bool duskNow = false;          // set by sense() on the reading where dusk was seen
 static bool clockWasSuspect = false;
 static uint32_t demoSinceMs = 0;      // demo mode switches itself off DEMO_MAX_MS after this
 
 static uint32_t nowEpoch() { time_t t = time(nullptr); return t > 1700000000 ? (uint32_t)t : 0; }
+// Seconds since start-up. Unlike millis() / 1000 it doesn't wrap after 49 days.
+static uint32_t uptimeS() { return (uint32_t)(esp_timer_get_time() / 1000000LL); }
 
 static String fmt(float v, int dp = 3) {
   if (isnan(v) || isinf(v)) return "null";
@@ -242,6 +248,9 @@ static void sense() {
         : "[app] clock and daylight agree again");
     queueEvent("clock", String("{\"suspect\":") + (app.clockSuspect ? "true" : "false") + ",\"source\":\"" + rtcSourceName() + "\"}");
   }
+  // Day, night and dusk from the clean cell, clock or not (acted on only without one).
+  duskNow = r.refOk && !settings.demoMode && dusk.update(uptimeS(), r.gClean);
+
   if (t && !app.clockSuspect) {
     app.sunElev = clockElev;
     app.gClearSky = clearSkyPoa(t, SITE_LAT, SITE_LON, PANEL_TILT_DEG, PANEL_AZIMUTH_DEG);
@@ -257,7 +266,7 @@ static void sense() {
   app.pExp = pvModel.expectedLoadPower(r.gClean, tCell, LOAD_OHMS);
 
   DiagInputs in;
-  in.t = millis() / 1000;
+  in.t = uptimeS();
   in.sunElevation = app.sunElev;
   in.gClean = r.gClean; in.gTwin = r.gTwin;
   in.gSky = app.gSky; in.gClearSky = app.gClearSky;
@@ -325,9 +334,19 @@ static void decide() {
     return;
   }
 
-  // Automatic clean at the next dawn/dusk window. This needs a clock we trust:
-  // with none, the dock never cleans by itself (a clean can still be started by hand).
+  // Automatic clean at the next dawn/dusk window, by the clock if there is one we trust.
   uint32_t t = app.clockSuspect ? 0 : app.last.epoch;
+  if (!t) {
+    // No clock: clean at dusk as the cells see it (light fading after a full day).
+    app.nextCleanEpoch = 0;
+    if (duskNow) Serial.println("[app] dusk seen by the cells (no clock)");
+    if (duskNow && app.cleanPlanned && rs.state == NX_R_DOCKED &&
+        (app.lastRunEndMs == 0 || millis() - app.lastRunEndMs > CLEAN_MIN_GAP_H * 3600000UL)) {
+      const char *why;
+      if (appRequestClean("auto_dust", &why)) Serial.println("[app] dust confirmed, dusk seen by the cells: robot started");
+    }
+    return;
+  }
   app.nextCleanEpoch = app.cleanPlanned ? findNextWindow(t) : 0;
   if (app.cleanPlanned && rs.state == NX_R_DOCKED && t && inCleanWindow(app.sunElev) &&
       (settings.lastCleanEpoch == 0 || t - settings.lastCleanEpoch > CLEAN_MIN_GAP_H * 3600UL)) {
@@ -516,7 +535,15 @@ void appPrintStatus(Stream &s) {
     s.printf("mode     normal, cleaning order %s\n", settings.sprayFirst ? "spray first" : "dry first, spray if needed");
   }
   s.printf("time     %s (from %s)%s\n", rtcLocalStamp().c_str(), rtcSourceName(),
-           app.clockSuspect ? "  NOT TRUSTED: says night, cells see sun" : !r.epoch ? "  no auto-clean without a clock" : "");
+           app.clockSuspect ? "  NOT TRUSTED: says night, cells see sun" : !r.epoch ? "  no clock: cleans at dusk seen by the cells" : "");
+  uint32_t up = uptimeS();
+  if (dusk.phase() == LightPhase::Day)
+    s.printf("light    day, morning %lu h %02lu min ago%s\n", (unsigned long)(dusk.sinceMorning(up) / 3600),
+             (unsigned long)(dusk.sinceMorning(up) / 60 % 60), r.epoch && !app.clockSuspect ? "" : " (cleans at dusk seen by the cells)");
+  else if (dusk.phase() == LightPhase::Evening)
+    s.printf("light    evening, dusk %lu min ago\n", (unsigned long)(dusk.sinceDusk(up) / 60));
+  else
+    s.printf("light    %s\n", dusk.phaseName());
   s.printf("sun      %.1f deg%s  clear-sky %.0f W/m2  sky %s W/m2\n", app.sunElev, r.epoch && !app.clockSuspect ? "" : " (guessed from the cells)",
            app.gClearSky, isnan(app.gSky) ? "--" : String(app.gSky, 0).c_str());
   s.printf("panel    %.2f V  %.3f A  %.2f W   expected %.2f W   PR %.3f\n", r.panelV, r.panelI, r.panelP, app.pExp, app.diag.pr);
