@@ -73,7 +73,7 @@ Reading Sensors::read() {
     if (r.refOk) {
       r.gClean = max(0.0f, r.vClean * settings.cleanWm2PerV);
       r.gTwin = max(0.0f, r.vTwin * settings.twinWm2PerV);
-      if (r.gClean > 150 && settings.ratioBaseline > 0)
+      if (r.gClean > (settings.demoMode ? DEMO_G_JUDGE_MIN : 150.0f) && settings.ratioBaseline > 0)
         r.soilingRatio = (r.gTwin / r.gClean) / settings.ratioBaseline;
     }
     r.dustRaw = readDustRaw();

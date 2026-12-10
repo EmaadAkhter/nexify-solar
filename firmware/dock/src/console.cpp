@@ -35,8 +35,12 @@ static void help() {
     "cal baseline           panel and coupon just cleaned by hand: set dust + ratio baselines\n"
     "cal pr                 clean panel, good sun: make PR read 1.00\n"
     "cal panel              clean panel, good sun: sweep and store Imp/Vmp and Rs baseline\n"
+    "cal clean              panel, both cells and dust window just cleaned, good light:\n"
+    "                       cal match + cal baseline + cal pr in one step\n"
     "probe swap             swap which DS18B20 is panel / air\n"
     "relaylow 0|1           relay module polarity (1 = switches on LOW)\n"
+    "demo on|off            fast timings and cells-only judging for the bench / video\n"
+    "order dry|spray        cleaning order: dry first, spray if needed (default) / spray first\n"
     "settings | factory     show calibration / reset it to config.h\n"
     "wifi                   open the Wi-Fi setup hotspot again\n"
     "mqtt | mqtt reset      MQTT link status / drop this dock's key and certificate\n"
@@ -126,6 +130,19 @@ static void run(String cmd) {
       Serial.printf("Imp_stc %.3f A, Vmp_stc %.2f V, Rs baseline %.3f ohm\n", settings.impStc, settings.vmpStc, settings.rsBaseline);
     }
   }
+  else if (cmd == "cal clean") { String m; appCalibrateClean(m); Serial.println(m); }
+  else if (cmd == "demo on" || cmd == "demo off") {
+    appSetDemo(cmd == "demo on");
+    Serial.println(settings.demoMode ? "demo mode ON: readings every 2 s, acts after 6 s, cleans any time (2 min apart)"
+                                     : "demo mode OFF: real-site timings");
+  }
+  else if (cmd == "demo") Serial.printf("demo mode %s\n", settings.demoMode ? "ON" : "OFF");
+  else if (cmd == "order dry" || cmd == "order spray") {
+    settings.sprayFirst = cmd == "order spray"; settingsSave();
+    Serial.println(settings.sprayFirst ? "spray first: wet pass out and back, then a dry pass out and back"
+                                       : "dry first: brush out and back, spray only if the dust sensor still sees dust");
+  }
+  else if (cmd == "order") Serial.println(settings.sprayFirst ? "spray first" : "dry first, spray if needed");
   else if (cmd == "probe swap") { settings.panelProbe = settings.panelProbe ? 0 : 1; settingsSave(); Serial.printf("panel probe = %u\n", settings.panelProbe); }
   else if (startsWith(cmd, "relaylow ")) { settings.relayActiveLow = arg.toInt() != 0; settingsSave(); relayToCapacitor(false); Serial.println("saved"); }
   else if (cmd == "settings") settingsPrint(Serial);

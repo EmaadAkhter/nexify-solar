@@ -2,9 +2,11 @@
 // task (priority above the main loop) so the limit switches are checked every
 // 5 ms even while the main loop is busy with Wi-Fi.
 //
-// One run: DRY_OUT (to the far switch, brush on) → DRY_BACK (to the park
-// switch, brush on) → CHECKING (main loop reads the dust sensor) → if dust
-// sticks: MIST_OUT (pump + brush) → MIST_BACK (brush) → DOCKED.
+// One run, dry first (the default): DRY_OUT (to the far switch, brush on) →
+// DRY_BACK (to the park switch, brush on) → CHECKING (main loop reads the dust
+// sensor) → if dust sticks: MIST_OUT (pump + brush) → MIST_BACK (brush) → DOCKED.
+// Spray first (console "order spray"): MIST_OUT → MIST_BACK → DRY_OUT →
+// DRY_BACK → DOCKED, with no check. Passes with the pump on run at DRIVE_DUTY_WET.
 // Every move stops at its limit switch, or faults after TRAVEL_TIMEOUT_MS.
 #pragma once
 #include <Arduino.h>

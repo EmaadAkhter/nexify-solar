@@ -13,7 +13,7 @@ AppState app;
 PvModel pvModel;
 Diagnosis diagnosis;
 
-static uint32_t lastRead = 0, lastLink = 0;
+static uint32_t lastRead = 0, lastRecord = 0, lastLink = 0;
 static NxVerdict lastEventVerdict = NX_V_STARTING;
 static NxRobotState lastRobotState = NX_R_DOCKED;
 
@@ -24,12 +24,62 @@ static String fmt(float v, int dp = 3) {
   return String(v, dp);
 }
 
+static void queueEvent(const char *type, const String &dataJson);
+
 void appApplySettings() {
   PvParams p;
   p.iscStc = PANEL_ISC_STC; p.vocStc = PANEL_VOC_STC;
   p.impStc = settings.impStc; p.vmpStc = settings.vmpStc;
   p.calFactor = settings.prCal;
   pvModel.setParams(p);
+
+  DiagConfig dc;                       // the defaults are the real-site rules
+  if (settings.demoMode) {
+    dc.persistS = DEMO_PERSIST_S;
+    dc.wiringClearS = DEMO_WIRING_CLEAR_S;
+    dc.gJudgeMin = DEMO_G_JUDGE_MIN;
+    dc.trustCleanCell = true;
+  }
+  diagnosis.setConfig(dc);
+}
+
+void appSetDemo(bool on) {
+  settings.demoMode = on;
+  settingsSave();
+  appApplySettings();
+  diagnosis.reset();                   // its timers were counting in the other mode
+  app.cleanPlanned = false;
+  queueEvent("mode", String("{\"demo\":") + (on ? "true" : "false") + "}");
+}
+
+// Both reference cells, the dust window and the panel are clean, in good light:
+// one step that does "cal match", "cal baseline" and "cal pr" together.
+bool appCalibrateClean(String &msg) {
+  if (robotBusy() || tracerBusy()) { msg = "the robot or a sweep is running: try again when it is parked"; return false; }
+  Reading r = sensors.read();
+  float gMin = settings.demoMode ? DEMO_G_JUDGE_MIN : 300.0f;
+  if (!r.panelOk || !r.refOk) { msg = "INA226 or ADS1115 not answering (try scan)"; return false; }
+  if (r.gClean < gMin || r.vTwin < 0.02f) {
+    msg = String("need at least ") + (int)gMin + " W/m2 on both cells (now " + String(r.gClean, 0) + ")";
+    return false;
+  }
+  float tCell = cellTempFromBack(isnan(r.tPanel) ? 30.0f : r.tPanel, r.gClean);
+  PvParams p = pvModel.params(); p.calFactor = 1.0f;
+  float pe = PvModel(p).expectedLoadPower(r.gClean, tCell, LOAD_OHMS);
+  if (pe < 0.2f || r.panelP < 0.2f) { msg = "need the panel on its load making at least 0.2 W"; return false; }
+
+  settings.twinWm2PerV = r.gClean / r.vTwin;   // twin reads the same as clean
+  settings.ratioBaseline = 1.0f;               // …so twin ÷ clean on clean glass is 1
+  bool dust = !isnan(r.dustRaw) && r.dustRaw > 0.005f;
+  if (dust) settings.dustBaseline = r.dustRaw;
+  settings.prCal = r.panelP / pe;              // PR reads 1.00 on this clean panel
+  settingsSave();
+  appApplySettings();
+  diagnosis.reset();
+  app.cleanPlanned = false; app.pendingRatioBaseline = false;
+  msg = String("calibrated: pr_cal ") + String(settings.prCal, 4) + ", twin " + String(settings.twinWm2PerV, 1) +
+        " W/m2 per V, dust baseline " + (dust ? String(settings.dustBaseline, 4) + " V" : String("not set (no dust signal: check the IR LED and A2)"));
+  return true;
 }
 
 static void queueEvent(const char *type, const String &dataJson) {
@@ -195,6 +245,11 @@ static void sense() {
   in.ivFresh = app.haveSweep && millis() - app.lastSweepMs < diagnosis.config().ivMaxAgeS * 1000UL;
   if (in.ivFresh) in.iv = app.sweep.summary;
   in.rsBaseline = settings.rsBaseline;
+  if (settings.demoMode) {
+    // Bench or lamp: no sun position, sky data or clear-sky curve, just the cells.
+    in.sunElevation = r.gClean > 50 ? 45 : -10;
+    in.gSky = NAN; in.gClearSky = 0;
+  }
   if (!r.panelOk || !r.refOk) {
     app.diag = DiagResult(); app.diag.verdict = NX_V_UNCERTAIN;
     app.diag.reason = !r.panelOk ? "Panel sensor (INA226) not answering." : "Reference cell ADC (ADS1115) not answering.";
@@ -237,6 +292,17 @@ static void decide() {
   else if (app.verifying) app.action = NX_A_VERIFYING;
   else app.action = NX_A_NONE;
 
+  if (settings.demoMode) {
+    // Demo: clean as soon as dust is confirmed, at most every DEMO_CLEAN_GAP_MS, clock or not.
+    app.nextCleanEpoch = 0;
+    if (app.cleanPlanned && rs.state == NX_R_DOCKED &&
+        (app.lastRunEndMs == 0 || millis() - app.lastRunEndMs > DEMO_CLEAN_GAP_MS)) {
+      const char *why;
+      if (appRequestClean("auto_dust", &why)) Serial.println("[app] demo: dust confirmed, robot started");
+    }
+    return;
+  }
+
   // Automatic clean at the next dawn/dusk window
   uint32_t t = app.last.epoch;
   app.nextCleanEpoch = app.cleanPlanned ? findNextWindow(t) : 0;
@@ -265,7 +331,11 @@ static void record() {
   j += "\",\"rb\":\""; j += nxRobotName(rs.state);
   j += "\",\"ly\":" + String(app.diag.layersOk) + "}";
   cloudQueue(j);
+}
 
+// Checked on every reading (every 2 s in demo mode), not only when one is uploaded.
+static void noteVerdict() {
+  if (!app.last.epoch) return;
   if (app.diag.verdict != lastEventVerdict) {
     queueEvent("verdict", String("{\"from\":\"") + nxVerdictName(lastEventVerdict) + "\",\"to\":\"" +
                           nxVerdictName(app.diag.verdict) + "\",\"confidence\":" + app.diag.confidence +
@@ -289,6 +359,7 @@ static void handleRobotTransitions() {
   lastRobotState = rs.state;
 
   if (robotTakeRunFinished()) {
+    app.lastRunEndMs = millis();
     if (app.cleanAborted) {
       // Stopped part-way: the glass is not clean, so keep the old baselines.
       app.cleanAborted = false;
@@ -310,7 +381,8 @@ static void handleRobotTransitions() {
     queueEvent("clean_done", String("{\"trigger\":\"") + app.cleanTrigger + "\",\"misted\":" +
                              (rs.misted ? "true" : "false") + ",\"duration_s\":" + (rs.lastRunMs / 1000) + "}");
   }
-  if (app.pendingRatioBaseline && app.last.refOk && app.last.gClean > 300 && !robotBusy()) {
+  float gBase = settings.demoMode ? DEMO_G_JUDGE_MIN : 300.0f;
+  if (app.pendingRatioBaseline && app.last.refOk && app.last.gClean > gBase && !robotBusy()) {
     settings.ratioBaseline = app.last.gTwin / app.last.gClean;
     settingsSave();
     app.pendingRatioBaseline = false;
@@ -385,11 +457,14 @@ void appLoop() {
   if (linkTakePairEvent(pe)) { queueEvent("box_paired", pe); queueInventory(); }
   handleRobotTransitions();
 
-  if (lastRead == 0 || now - lastRead >= READ_INTERVAL_MS) {
+  uint32_t readEvery = settings.demoMode ? DEMO_READ_INTERVAL_MS : READ_INTERVAL_MS;
+  if (lastRead == 0 || now - lastRead >= readEvery) {
     lastRead = now;
     sense();
     decide();
-    record();
+    noteVerdict();
+    // Uploads stay at one reading per READ_INTERVAL_MS in both modes.
+    if (lastRecord == 0 || now - lastRecord >= READ_INTERVAL_MS - 500) { lastRecord = now; record(); }
   }
   if (now - lastLink >= LINK_INTERVAL_MS) { lastLink = now; sendLinkStatus(); }
 
@@ -404,6 +479,8 @@ void appLoop() {
 void appPrintStatus(Stream &s) {
   const Reading &r = app.last;
   RobotStatus rs = robotStatus();
+  s.printf("mode     %s, cleaning order %s\n", settings.demoMode ? "DEMO (fast, cells only)" : "normal",
+           settings.sprayFirst ? "spray first" : "dry first, spray if needed");
   s.printf("time     %lu  sun %.1f deg  clear-sky %.0f W/m2  sky %s W/m2\n",
            (unsigned long)r.epoch, app.sunElev, app.gClearSky, isnan(app.gSky) ? "--" : String(app.gSky, 0).c_str());
   s.printf("panel    %.2f V  %.3f A  %.2f W   expected %.2f W   PR %.3f\n", r.panelV, r.panelI, r.panelP, app.pExp, app.diag.pr);

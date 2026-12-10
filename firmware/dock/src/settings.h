@@ -16,6 +16,10 @@ struct Settings {
   uint8_t panelProbe;    // which DS18B20 (0/1) is on the panel back
   bool relayActiveLow;
   uint32_t lastCleanEpoch;
+  // Added in 0.5.0. New fields go at the end: settingsLoad() reads a shorter,
+  // older record and keeps the defaults for anything after it.
+  bool demoMode;         // fast timings, judge on the cells alone (bench / video)
+  bool sprayFirst;       // cleaning order: spray pass first (else dry first, spray if needed)
 };
 
 extern Settings settings;

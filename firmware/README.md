@@ -77,6 +77,22 @@ cal pr            # makes PR read 1.00 on the clean panel
 settings          # check what was saved
 ```
 
+Quick version, once `cal cells` is done: `cal clean` with everything freshly wiped does
+`cal match`, `cal baseline` and `cal pr` in one step (it needs 300 W/m², or 100 in demo mode,
+and the panel making at least 0.2 W on its load).
+
+## Demo mode and cleaning order
+
+`demo on` is for the bench and for filming. Readings come every 2 s, low output is acted on
+after 6 s instead of 10 minutes, dust starts a clean straight away (at most every 2 minutes)
+instead of waiting for dawn or dusk, and sunlight is judged on the clean cell alone (100 W/m²
+is enough), so a lamp indoors works with no internet and no clock. Uploads still go out once
+every 10 s. `demo off` puts the real-site rules back. Both settings are kept in flash.
+
+`order dry` (default): brush out and back, then spray out and back only if the dust sensor
+still sees dust. `order spray`: spray out and back first, then brush out and back, every run.
+Passes with the pump on run slower (`DRIVE_DUTY_WET`).
+
 ## How the dock decides (see `dock/lib/nexify_core/diagnosis.cpp`)
 
 Every 10 s: measured power vs what the clean reference cell says the panel should make (PR).
@@ -87,7 +103,8 @@ two sunlight sources agree (clean cell + Open-Meteo, or the clear-sky model on a
 When sources disagree the verdict is "uncertain" and nothing is cleaned.
 
 Dust with ≥ 5% loss → cleaning is planned for the next dawn/dusk window (sun 12° to −4°),
-never twice within 12 h. Dry pass, then a mist pass only if the dust sensor still sees dust.
+never twice within 12 h. Dry pass, then a mist pass only if the dust sensor still sees dust
+(or spray first, with `order spray`).
 After each clean the layers re-baseline, and the next 5 bright readings check that the output
 came back. If it didn't, the cause was not dust and a `recovery` event says so.
 
@@ -96,7 +113,7 @@ came back. If it didn't, the cause was not dust and a `recovery` event says so.
 - All MOSFET gates, the pump and motors are driven off before anything else at boot.
 - The robot runs in its own task and checks the limit switches every 5 ms; every move has a
   time limit; both switches pressed at once = fault.
-- The pump only runs during the mist pass and never longer than 30 s.
+- The pump only runs during the spray (mist) pass and never longer than 30 s.
 - The I–V sweep always finishes by putting the panel back on the load and emptying C1.
 - A loop guard switches everything off and restarts the board if the main loop stalls for 30 s.
 - Uploads pause while a sweep runs. While the robot moves only a short upload every 10 s (2.5 s

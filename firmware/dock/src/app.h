@@ -26,6 +26,7 @@ struct AppState {
   bool haveSweep = false;
   const char *cleanTrigger = "";
   bool cleanAborted = false;      // stopped part-way (console or local): no re-baseline
+  uint32_t lastRunEndMs = 0;      // millis() when the robot last came home (demo auto-clean gap)
 };
 
 extern AppState app;
@@ -44,3 +45,7 @@ bool appAbortClean(const char *why);
 bool appRunSweep(bool verbose);
 void appPrintStatus(Stream &s);
 void appApplySettings();         // after a calibration change
+void appSetDemo(bool on);        // fast timings, cells-only judging (bench, video)
+// Clean panel, clean cells, good light: match the twin, set the dust and ratio
+// baselines and make PR read 1.00, in one step. msg says what was done or why not.
+bool appCalibrateClean(String &msg);

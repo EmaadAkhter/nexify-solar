@@ -3,8 +3,9 @@
 #include "pins.h"
 #include "config.h"
 #include "iv_tracer.h"
+#include "settings.h"
 
-enum RobotCmd : uint8_t { RC_START, RC_ABORT, RC_CLEAR, RC_MIST, RC_NOMIST };
+enum RobotCmd : uint8_t { RC_START, RC_START_SPRAY, RC_ABORT, RC_CLEAR, RC_MIST, RC_NOMIST };
 
 static QueueHandle_t cmdQueue;
 static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
@@ -17,6 +18,7 @@ static volatile uint32_t manualUntil = 0;
 static uint32_t stateSince = 0;
 static int targetDuty = 0;       // signed: + away from dock
 static int currentDuty = 0;
+static bool sprayFirstRun = false;   // this run sprays first: MIST_OUT → MIST_BACK → DRY_OUT → DRY_BACK
 
 static bool parkPressed() { return digitalRead(PIN_LIMIT_PARK) == LOW; }
 static bool farPressed() { return digitalRead(PIN_LIMIT_FAR) == LOW; }
@@ -70,8 +72,18 @@ static void rampDrive(uint32_t dtMs) {
 static void beginMove(NxRobotState s, int dir, bool roller, bool pump, uint8_t progress) {
   rollerSet(roller ? ROLLER_DUTY : 0);
   pumpSet(pump);
-  targetDuty = dir * DRIVE_DUTY;
+  targetDuty = dir * (pump ? DRIVE_DUTY_WET : DRIVE_DUTY);
   setState(s, progress);
+}
+
+// First pass of a run, from the park switch.
+static void beginRun() {
+  if (sprayFirstRun) {
+    portENTER_CRITICAL(&mux); st.misted = true; portEXIT_CRITICAL(&mux);
+    beginMove(NX_R_MIST_OUT, +1, true, true, 5);
+  } else {
+    beginMove(NX_R_DRY_OUT, +1, true, false, 5);
+  }
 }
 
 static void finishRun() {
@@ -85,15 +97,17 @@ static void finishRun() {
 }
 
 static void handleCommand(RobotCmd c, NxRobotState s) {
-  if (c == RC_START || c == RC_ABORT) { if (manual) { manual = false; stopAll(); } }
+  if (c == RC_START || c == RC_START_SPRAY || c == RC_ABORT) { if (manual) { manual = false; stopAll(); } }
   switch (c) {
     case RC_START:
+    case RC_START_SPRAY:
       if (s != NX_R_DOCKED) return;
       portENTER_CRITICAL(&mux);
       st.runStartedMs = millis(); st.misted = false; st.fault = "";
       portEXIT_CRITICAL(&mux);
+      sprayFirstRun = c == RC_START_SPRAY;
       if (!dbPark) beginMove(NX_R_HOMING, -1, false, false, 0);   // not at the dock: go home first
-      else beginMove(NX_R_DRY_OUT, +1, true, false, 5);
+      else beginRun();
       break;
     case RC_ABORT:
       if (s == NX_R_DOCKED || s == NX_R_FAULT) { stopAll(); return; }
@@ -133,7 +147,7 @@ static void robotTask(void *) {
 
     RobotCmd c;
     if (xQueueReceive(cmdQueue, &c, 0) == pdTRUE) {
-      if (c == RC_START && s == NX_R_DOCKED && !dbPark) homingForRun = true;
+      if ((c == RC_START || c == RC_START_SPRAY) && s == NX_R_DOCKED && !dbPark) homingForRun = true;
       handleCommand(c, s);
       portENTER_CRITICAL(&mux); s = st.state; portEXIT_CRITICAL(&mux);
     }
@@ -144,17 +158,19 @@ static void robotTask(void *) {
       case NX_R_HOMING:
         if (dbPark) {
           stopAll();
-          if (homingForRun) { homingForRun = false; beginMove(NX_R_DRY_OUT, +1, true, false, 5); }
+          if (homingForRun) { homingForRun = false; beginRun(); }
           else setState(NX_R_DOCKED, 0);
         } else if (inState > HOMING_TIMEOUT_MS) fault("could not find the dock switch");
         break;
       case NX_R_DRY_OUT:
-        if (dbFar) beginMove(NX_R_DRY_BACK, -1, true, false, 30);
+        if (dbFar) beginMove(NX_R_DRY_BACK, -1, true, false, sprayFirstRun ? 80 : 30);
         else if (inState > TRAVEL_TIMEOUT_MS) fault("dry pass out: far switch not reached (stuck?)");
         break;
       case NX_R_DRY_BACK:
-        if (dbPark) { stopAll(); setState(NX_R_CHECKING, 55); }
-        else if (inState > TRAVEL_TIMEOUT_MS) fault("dry pass back: dock switch not reached");
+        if (dbPark) {
+          if (sprayFirstRun) finishRun();              // sprayed already: the dry passes finish the run
+          else { stopAll(); setState(NX_R_CHECKING, 55); }
+        } else if (inState > TRAVEL_TIMEOUT_MS) fault("dry pass back: dock switch not reached");
         break;
       case NX_R_CHECKING:
         // Waiting for the main loop to read the dust sensor (robotContinueAfterCheck).
@@ -162,12 +178,14 @@ static void robotTask(void *) {
         break;
       case NX_R_MIST_OUT:
         if (pumpIsOn() && inState > PUMP_MAX_ON_MS) pumpSet(false);
-        if (dbFar) beginMove(NX_R_MIST_BACK, -1, true, false, 80);
+        if (dbFar) beginMove(NX_R_MIST_BACK, -1, true, false, sprayFirstRun ? 30 : 80);
         else if (inState > TRAVEL_TIMEOUT_MS) fault("mist pass out: far switch not reached");
         break;
       case NX_R_MIST_BACK:
-        if (dbPark) finishRun();
-        else if (inState > TRAVEL_TIMEOUT_MS) fault("mist pass back: dock switch not reached");
+        if (dbPark) {
+          if (sprayFirstRun) beginMove(NX_R_DRY_OUT, +1, true, false, 55);   // two dry passes to finish
+          else finishRun();
+        } else if (inState > TRAVEL_TIMEOUT_MS) fault("mist pass back: dock switch not reached");
         break;
       case NX_R_ABORTING:
         if (dbPark) { stopAll(); setState(NX_R_DOCKED, 0); }
@@ -208,7 +226,7 @@ bool robotStartClean(const char **reason) {
   if (s.state == NX_R_FAULT) { if (reason) *reason = "robot fault: check it, then clear"; return false; }
   if (s.state != NX_R_DOCKED) { if (reason) *reason = "already cleaning"; return false; }
   if (tracerBusy()) { if (reason) *reason = "I-V sweep running, try in 5 s"; return false; }
-  RobotCmd c = RC_START;
+  RobotCmd c = settings.sprayFirst ? RC_START_SPRAY : RC_START;
   xQueueSend(cmdQueue, &c, 0);
   if (reason) *reason = "cleaning started";
   return true;

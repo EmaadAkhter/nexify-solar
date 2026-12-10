@@ -153,6 +153,41 @@ static void testDiagnosis() {
   }
   CHECK(r.verdict == NX_V_DUST, "offline dust %d", r.verdict);
 
+  // Bench lamp, no internet, no clock: one sunlight source only → uncertain by default…
+  d.reset();
+  for (uint32_t t = 0; t <= 610; t += 10) {
+    DiagInputs in = base(t, 0.80f); in.gClean = 180; in.gTwin = 160; in.gSky = NAN; in.gClearSky = 0;
+    in.sunElevation = 45; in.soilingRatio = 0.88f; in.dustIndex = 30;
+    r = d.update(in);
+  }
+  CHECK(r.verdict == NX_V_LOW_LIGHT, "lamp below the real-site threshold %d", r.verdict);
+  // …and with the demo settings it calls dust after 6 s on the clean cell alone.
+  DiagConfig demo; demo.persistS = 6; demo.wiringClearS = 20; demo.gJudgeMin = 100; demo.trustCleanCell = true;
+  Diagnosis dd(demo);
+  for (uint32_t t = 0; t <= 8; t += 2) {
+    DiagInputs in = base(t, 0.80f); in.gClean = 180; in.gTwin = 160; in.gSky = NAN; in.gClearSky = 0;
+    in.sunElevation = 45; in.soilingRatio = 0.88f; in.dustIndex = 30;
+    r = dd.update(in);
+    if (t < 6) CHECK(r.verdict == NX_V_WATCHING, "demo watching at %u: %d", t, r.verdict);
+  }
+  CHECK(r.verdict == NX_V_DUST && r.confidence >= 90, "demo dust %d", r.verdict);
+  // Demo still refuses when the panel and the clean cell are fine (no dust signs): uncertain, no clean.
+  dd.reset();
+  for (uint32_t t = 0; t <= 8; t += 2) {
+    DiagInputs in = base(t, 0.80f); in.gClean = 180; in.gTwin = 180; in.gSky = NAN; in.gClearSky = 0;
+    in.sunElevation = 45; in.soilingRatio = 1.0f; in.dustIndex = 2;
+    r = dd.update(in);
+  }
+  CHECK(r.verdict == NX_V_UNCERTAIN, "demo no dust signs %d", r.verdict);
+  // Same lamp at 180 W/m² with the default rules but enough light: still one source → uncertain.
+  Diagnosis d2;
+  for (uint32_t t = 0; t <= 610; t += 10) {
+    DiagInputs in = base(t, 0.80f); in.gSky = NAN; in.gClearSky = 0; in.sunElevation = 45;
+    in.soilingRatio = 0.88f; in.dustIndex = 30;
+    r = d2.update(in);
+  }
+  CHECK(r.verdict == NX_V_UNCERTAIN, "one source, real-site rules %d", r.verdict);
+
   // Night
   d.reset();
   DiagInputs n = base(0, 0); n.sunElevation = -20; n.gClean = 0; n.gClearSky = 0; n.gSky = 0;

@@ -1,5 +1,6 @@
 #include "settings.h"
 #include <Preferences.h>
+#include <stddef.h>
 #include "config.h"
 
 Settings settings;
@@ -20,14 +21,19 @@ static void defaults() {
   settings.panelProbe = 0;
   settings.relayActiveLow = RELAY_ACTIVE_LOW;
   settings.lastCleanEpoch = 0;
+  settings.demoMode = false;
+  settings.sprayFirst = false;
 }
+
+// Length of the record written by firmware before 0.5.0 (everything up to demoMode).
+static const size_t V1_LEN = offsetof(Settings, demoMode);
 
 void settingsLoad() {
   defaults();
   prefs.begin("nexify", true);
-  bool ok = prefs.getUShort("ver", 0) == SETTINGS_VERSION &&
-            prefs.getBytesLength("s") == sizeof(Settings);
-  if (ok) prefs.getBytes("s", &settings, sizeof(Settings));
+  size_t n = prefs.getBytesLength("s");
+  bool ok = prefs.getUShort("ver", 0) == SETTINGS_VERSION && (n == sizeof(Settings) || n == V1_LEN);
+  if (ok) prefs.getBytes("s", &settings, n);   // an older, shorter record keeps the new defaults
   prefs.end();
 }
 
@@ -56,4 +62,6 @@ void settingsPrint(Stream &s) {
   s.printf("panel_probe     %u\n", settings.panelProbe);
   s.printf("relay_active_low %d\n", settings.relayActiveLow);
   s.printf("last_clean      %lu\n", (unsigned long)settings.lastCleanEpoch);
+  s.printf("demo_mode       %d\n", settings.demoMode);
+  s.printf("clean_order     %s\n", settings.sprayFirst ? "spray first" : "dry first, spray if needed");
 }

@@ -31,7 +31,7 @@ export const ROBOT: Record<RobotState, string> = {
   dry_back: "Dry brushing, return",
   checking: "Checking for dust that stuck",
   mist_out: "Misting and brushing",
-  mist_back: "Final brush",
+  mist_back: "Brushing after spray",
   fault: "Stopped, needs a check",
   aborting: "Stopping, going home",
 };
