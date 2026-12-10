@@ -56,6 +56,7 @@ panel should make (the performance ratio, PR).
 | **Sudden step:** a big drop in steady sunlight skips the filter | Wiring faults are flagged in under 2 minutes |
 | **Cause:** twin-cell ratio and dust sensor → dust; a stepped I-V curve → shade; rising series resistance → wiring | Names a cause, not just a loss |
 | **Fail-safe:** when the evidence disagrees, the verdict is "uncertain" and nothing is cleaned | No wasted water |
+| **Daylight only:** dust is judged only with the sun 5° up and 300 W/m² on the cell; automatic cleans run only at dawn or dusk, and only with a clock (internet time or an optional DS3231 module) that agrees with the daylight | It never "sees dust" at night or cleans in the dark |
 
 After every clean the references re-baseline and the next readings check that the output came
 back. If it didn't, the cause wasn't dust, and the case file says so.

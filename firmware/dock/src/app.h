@@ -27,6 +27,7 @@ struct AppState {
   const char *cleanTrigger = "";
   bool cleanAborted = false;      // stopped part-way (console or local): no re-baseline
   uint32_t lastRunEndMs = 0;      // millis() when the robot last came home (demo auto-clean gap)
+  bool clockSuspect = false;      // the clock disagrees with the daylight: not used for cleaning
 };
 
 extern AppState app;

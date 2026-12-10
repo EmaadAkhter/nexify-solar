@@ -103,7 +103,7 @@ bool Sensors::readPanelFast(float &v, float &i) {
 }
 
 void Sensors::i2cScan(Stream &s) {
-  s.println("I2C scan (expect 0x40 INA226 and 0x48 ADS1115):");
+  s.println("I2C scan (expect 0x40 INA226 and 0x48 ADS1115; 0x68 clock and 0x57 its memory, if fitted):");
   int found = 0;
   for (uint8_t a = 1; a < 127; a++) {
     Wire.beginTransmission(a);

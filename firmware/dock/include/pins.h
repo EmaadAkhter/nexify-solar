@@ -3,11 +3,12 @@
 // diagrams" (9 Dec 2026). Change a wire → change it here, nowhere else.
 #pragma once
 
-// I²C bus: INA226 (0x40) + ADS1115 (0x48)
+// I²C bus: INA226 (0x40) + ADS1115 (0x48) + optional DS3231 clock (0x68)
 #define PIN_I2C_SDA        21
 #define PIN_I2C_SCL        22
 #define I2C_ADDR_INA226    0x40
 #define I2C_ADDR_ADS1115   0x48
+#define I2C_ADDR_DS3231    0x68   // clock module, on the same four wires (VCC 3.3 V)
 
 // 1-Wire: both DS18B20 probes (panel back + air), 4.7 kΩ to 3.3 V
 #define PIN_ONEWIRE        4

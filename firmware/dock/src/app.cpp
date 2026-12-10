@@ -8,6 +8,8 @@
 #include "cloud.h"
 #include "solar.h"
 #include "compat.h"
+#include "rtc.h"
+#include "clock_check.h"
 
 AppState app;
 PvModel pvModel;
@@ -16,6 +18,9 @@ Diagnosis diagnosis;
 static uint32_t lastRead = 0, lastRecord = 0, lastLink = 0;
 static NxVerdict lastEventVerdict = NX_V_STARTING;
 static NxRobotState lastRobotState = NX_R_DOCKED;
+static ClockCheck clockCheck;
+static bool clockWasSuspect = false;
+static uint32_t demoSinceMs = 0;      // demo mode switches itself off DEMO_MAX_MS after this
 
 static uint32_t nowEpoch() { time_t t = time(nullptr); return t > 1700000000 ? (uint32_t)t : 0; }
 
@@ -45,6 +50,7 @@ void appApplySettings() {
 
 void appSetDemo(bool on) {
   settings.demoMode = on;
+  demoSinceMs = millis();
   settingsSave();
   appApplySettings();
   diagnosis.reset();                   // its timers were counting in the other mode
@@ -102,6 +108,7 @@ static void queueInventory() {
     String rom = sensors.probeRom(k);
     item(k == 0 ? "ds18b20:0" : "ds18b20:1", "temp", rom, rom.length() > 0);
   }
+  if (rtcPresent()) item("rtc", "clock", "0x68", !rtcLostPower());
   item("box", "controlbox", linkBoxMac(), linkPaired());
   j += "]}";
   queueEvent("inventory", j);
@@ -109,6 +116,8 @@ static void queueInventory() {
 
 void appBegin() {
   appApplySettings();
+  demoSinceMs = millis();
+  if (settings.demoMode) Serial.println("[app] demo mode is ON (switches itself off in 6 h; 'demo off' to stop now)");
   queueEvent("boot", "{}");
   queueInventory();
 }
@@ -221,15 +230,28 @@ static void sense() {
   Reading r = sensors.read();
   app.last = r;
   uint32_t t = r.epoch;
-  if (t) {
-    app.sunElev = sunPosition(t, SITE_LAT, SITE_LON).elevationDeg;
+  // A clock that says "night" while the cells see full sun is wrong: stop trusting it.
+  if (rtcTakeTimeSet()) clockCheck.reset();
+  float clockElev = t ? sunPosition(t, SITE_LAT, SITE_LON).elevationDeg : NAN;
+  if (t && r.refOk && !settings.demoMode) clockCheck.update(clockElev, r.gClean);
+  app.clockSuspect = t && clockCheck.suspect();
+  if (app.clockSuspect != clockWasSuspect) {
+    clockWasSuspect = app.clockSuspect;
+    Serial.println(app.clockSuspect
+        ? "[app] the clock says night but the cells see full sun: clock not trusted, no automatic cleaning (type 'clock')"
+        : "[app] clock and daylight agree again");
+    queueEvent("clock", String("{\"suspect\":") + (app.clockSuspect ? "true" : "false") + ",\"source\":\"" + rtcSourceName() + "\"}");
+  }
+  if (t && !app.clockSuspect) {
+    app.sunElev = clockElev;
     app.gClearSky = clearSkyPoa(t, SITE_LAT, SITE_LON, PANEL_TILT_DEG, PANEL_AZIMUTH_DEG);
+    app.gSky = skyIrradianceNow();
   } else {
-    // No clock yet: we can't know where the sun is. Judge on the cells alone.
+    // No clock (or one we don't believe): we can't know where the sun is. Judge on the cells alone.
     app.sunElev = r.gClean > 50 ? 45 : -10;
     app.gClearSky = 0;
+    app.gSky = NAN;                    // the hourly sky data is looked up by the clock too
   }
-  app.gSky = skyIrradianceNow();
 
   float tCell = cellTempFromBack(isnan(r.tPanel) ? 30.0f : r.tPanel, r.gClean);
   app.pExp = pvModel.expectedLoadPower(r.gClean, tCell, LOAD_OHMS);
@@ -303,8 +325,9 @@ static void decide() {
     return;
   }
 
-  // Automatic clean at the next dawn/dusk window
-  uint32_t t = app.last.epoch;
+  // Automatic clean at the next dawn/dusk window. This needs a clock we trust:
+  // with none, the dock never cleans by itself (a clean can still be started by hand).
+  uint32_t t = app.clockSuspect ? 0 : app.last.epoch;
   app.nextCleanEpoch = app.cleanPlanned ? findNextWindow(t) : 0;
   if (app.cleanPlanned && rs.state == NX_R_DOCKED && t && inCleanWindow(app.sunElev) &&
       (settings.lastCleanEpoch == 0 || t - settings.lastCleanEpoch > CLEAN_MIN_GAP_H * 3600UL)) {
@@ -457,6 +480,11 @@ void appLoop() {
   if (linkTakePairEvent(pe)) { queueEvent("box_paired", pe); queueInventory(); }
   handleRobotTransitions();
 
+  if (settings.demoMode && !robotBusy() && now - demoSinceMs >= DEMO_MAX_MS) {
+    appSetDemo(false);
+    Serial.println("[app] demo mode switched itself off after 6 h: back to real-site rules");
+  }
+
   uint32_t readEvery = settings.demoMode ? DEMO_READ_INTERVAL_MS : READ_INTERVAL_MS;
   if (lastRead == 0 || now - lastRead >= readEvery) {
     lastRead = now;
@@ -479,10 +507,18 @@ void appLoop() {
 void appPrintStatus(Stream &s) {
   const Reading &r = app.last;
   RobotStatus rs = robotStatus();
-  s.printf("mode     %s, cleaning order %s\n", settings.demoMode ? "DEMO (fast, cells only)" : "normal",
-           settings.sprayFirst ? "spray first" : "dry first, spray if needed");
-  s.printf("time     %lu  sun %.1f deg  clear-sky %.0f W/m2  sky %s W/m2\n",
-           (unsigned long)r.epoch, app.sunElev, app.gClearSky, isnan(app.gSky) ? "--" : String(app.gSky, 0).c_str());
+  if (settings.demoMode) {
+    uint32_t on = millis() - demoSinceMs;
+    unsigned long left = on >= DEMO_MAX_MS ? 0 : (DEMO_MAX_MS - on) / 60000UL;
+    s.printf("mode     DEMO (fast, cells only, off in %lu h %02lu min), cleaning order %s\n", left / 60, left % 60,
+             settings.sprayFirst ? "spray first" : "dry first, spray if needed");
+  } else {
+    s.printf("mode     normal, cleaning order %s\n", settings.sprayFirst ? "spray first" : "dry first, spray if needed");
+  }
+  s.printf("time     %s (from %s)%s\n", rtcLocalStamp().c_str(), rtcSourceName(),
+           app.clockSuspect ? "  NOT TRUSTED: says night, cells see sun" : !r.epoch ? "  no auto-clean without a clock" : "");
+  s.printf("sun      %.1f deg%s  clear-sky %.0f W/m2  sky %s W/m2\n", app.sunElev, r.epoch && !app.clockSuspect ? "" : " (guessed from the cells)",
+           app.gClearSky, isnan(app.gSky) ? "--" : String(app.gSky, 0).c_str());
   s.printf("panel    %.2f V  %.3f A  %.2f W   expected %.2f W   PR %.3f\n", r.panelV, r.panelI, r.panelP, app.pExp, app.diag.pr);
   s.printf("cells    clean %.3f V = %.0f W/m2   twin %.3f V = %.0f W/m2   soiling ratio %.3f\n",
            r.vClean, r.gClean, r.vTwin, r.gTwin, r.soilingRatio);

@@ -60,11 +60,13 @@
 // 6 s instead of 10 minutes, auto-clean any time (2 min apart) instead of only
 // at dawn/dusk, and sunlight judged on the clean cell alone, so a lamp works
 // with no internet and no clock. Uploads still go out every 10 s.
+// It switches itself off after DEMO_MAX_MS, so it can't be left on by mistake.
 #define DEMO_READ_INTERVAL_MS 2000UL
 #define DEMO_PERSIST_S        6
 #define DEMO_WIRING_CLEAR_S   20
 #define DEMO_G_JUDGE_MIN      100.0f      // W/m²: a desk lamp is enough
 #define DEMO_CLEAN_GAP_MS     (2UL * 60UL * 1000UL)
+#define DEMO_MAX_MS           (6UL * 3600UL * 1000UL)
 
 // ---------- I–V tracer -------------------------------------------------------------
 #define TRACER_MAX_POINTS     420
