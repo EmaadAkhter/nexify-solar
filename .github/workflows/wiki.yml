@@ -1,0 +1,43 @@
+name: Wiki
+
+# Publishes docs/wiki to the repository's GitHub wiki whenever it changes on main.
+# The wiki is its own git repository (<repo>.wiki); the job's token may push to it.
+on:
+  push:
+    branches: [main]
+    paths: ["docs/wiki/**", ".github/workflows/wiki.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish the wiki
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write          # to push to the wiki repository
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: .wiki
+      - name: Copy the pages
+        run: rsync -a --delete --exclude .git --exclude README.md docs/wiki/ .wiki/
+      - name: Push
+        working-directory: .wiki
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The wiki is already up to date."
+            exit 0
+          fi
+          git commit -m "Update from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}"
+          git push
