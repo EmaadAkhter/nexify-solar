@@ -13,6 +13,8 @@ Pins follow *Team Nexify: wiring and circuit diagrams* (9 Dec 2026). They all li
 
 ## First build
 
+**Step-by-step for beginners (drivers, upload buttons, Wi-Fi, provisioning, fixes): [UPLOADING.md](UPLOADING.md).**
+
 1. Install VS Code + the PlatformIO extension.
 2. `cp dock/include/secrets.example.h dock/include/secrets.h` (only the hotspot password matters now;
    the API address and key come from provisioning, below).
