@@ -7,6 +7,7 @@ const NAMES: Record<string, string> = {
   ads1115: "Reference cells and dust ADC (ADS1115)",
   "ds18b20:0": "Temperature probe 1",
   "ds18b20:1": "Temperature probe 2",
+  rtc: "Backup clock (DS3231)",
   box: "Indoor control box",
 };
 

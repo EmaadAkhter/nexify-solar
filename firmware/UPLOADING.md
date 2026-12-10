@@ -133,6 +133,12 @@ Plug the 5 V wire back into VIN, switch the 12 V supply on and follow the bring-
 order is `scan`, `status`, `relay on` / `relay off` (listen for the click), `out 2000` /
 `back 2000` with the carriage lifted, `roller 3000`, `pump 2000`, then `sweep`.
 
+Then type `clock`. Once Wi-Fi is up it should show today's date and time "from internet". If
+a DS3231 clock module is fitted, it also says "fitted", and after a power cut with no Wi-Fi
+the time still comes back "from clock module". With no internet and no module, set it by
+hand: `clock set 2026-12-10 18:45` (local time, 24-hour). Without a clock the dock never
+cleans by itself (see [Clock](README.md#clock-why-the-dock-never-cleans-at-night)).
+
 For a bench demo or a video:
 ```
 demo on        # fast timings, judges on the cells alone (a lamp works)
@@ -140,7 +146,8 @@ cal clean      # panel, both cells and dust window just wiped: calibrate in one 
 order dry      # or: order spray (spray first on every run)
 status
 ```
-Type `demo off` before the dock goes on a real roof.
+Type `demo off` before the dock goes on a real roof. If you forget, demo mode switches itself
+off after 6 hours.
 
 ## 8. Later updates
 
@@ -166,6 +173,8 @@ Type `demo off` before the dock goes on a real roof.
 | Garbage characters in the monitor | Set the speed to 115200 (it's already set in `platformio.ini`), then press EN. |
 | "Brownout detector was triggered", or the board keeps restarting | Too little power: use a short cable straight into the laptop (not a hub). Keep motors and 12 V off while on USB. |
 | `[sensors] INA226 MISSING` or `ADS1115 MISSING` | Type `scan`. You should see 0x40 and 0x48. If not, check SDA = 21, SCL = 22, 3.3 V and GND. |
+| `clock` says "lost power" or "holds no valid date" | The coin cell on the clock module is flat or missing. Fit a new one (see the note on ZS-042 boards in [README.md](README.md#clock-why-the-dock-never-cleans-at-night)), then connect Wi-Fi or use `clock set`. |
+| `status` says the clock is "NOT TRUSTED" | The clock says night while the cells see full sun. Check the time with `clock`, and check `SITE_LAT`, `SITE_LON` and `TZ_INFO` in `dock/include/config.h`. A bright lamp on the cells at night (not in demo mode) also does this: it clears on the next sunny day or when the time is set. |
 | The first build fails while downloading | It needs internet. Run it again on a better connection. The libraries are cached after that. |
 | `provision.py` says "No module named serial" | Run `pip install pyserial` (with `py -m pip install pyserial` on Windows if `pip` isn't found). |
 | Carriage drives the wrong way | Swap the motor wires, or flip `DRIVE_OUT_IS_IA` in `dock/include/config.h` and upload again. |

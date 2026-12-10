@@ -13,6 +13,7 @@
 #include "config.h"
 #include "identity.h"
 #include "link.h"
+#include "rtc.h"
 
 static String line;
 
@@ -20,7 +21,7 @@ static void help() {
   Serial.println(F(
     "--- Nexify dock console ---\n"
     "status                 everything at a glance\n"
-    "scan                   I2C scan (expect 0x40, 0x48)\n"
+    "scan                   I2C scan (expect 0x40, 0x48; 0x68 if a clock module is fitted)\n"
     "read                   take one reading now\n"
     "sweep                  run an I-V sweep now (keep fingers off C1)\n"
     "clean | abort | clear  start a cleaning run / stop and go home / clear a robot fault\n"
@@ -39,7 +40,9 @@ static void help() {
     "                       cal match + cal baseline + cal pr in one step\n"
     "probe swap             swap which DS18B20 is panel / air\n"
     "relaylow 0|1           relay module polarity (1 = switches on LOW)\n"
-    "demo on|off            fast timings and cells-only judging for the bench / video\n"
+    "clock                  time, where it came from, clock module state\n"
+    "clock set YYYY-MM-DD HH:MM  set the time by hand, local 24-hour (sites with no internet)\n"
+    "demo on|off            fast timings and cells-only judging for the bench / video (off by itself after 6 h)\n"
     "order dry|spray        cleaning order: dry first, spray if needed (default) / spray first\n"
     "settings | factory     show calibration / reset it to config.h\n"
     "wifi                   open the Wi-Fi setup hotspot again\n"
@@ -131,9 +134,23 @@ static void run(String cmd) {
     }
   }
   else if (cmd == "cal clean") { String m; appCalibrateClean(m); Serial.println(m); }
+  else if (cmd == "clock") {
+    rtcPrint(Serial);
+    if (app.clockSuspect) Serial.println("check      the clock says night while the cells see full sun: not trusted for cleaning.\n"
+                                         "           Fix the time (Wi-Fi or 'clock set') or SITE_LAT/LON/TZ_INFO in config.h.");
+    else if (rtcSource() == CLOCK_NONE) Serial.println("check      no clock: the dock judges on the cells alone and never cleans by itself");
+    else Serial.println("check      clock agrees with the daylight");
+  }
+  else if (startsWith(cmd, "clock set ")) {
+    int y, mo, d, h, mi;
+    String m;
+    if (sscanf(arg.c_str() + 4, "%d-%d-%d %d:%d", &y, &mo, &d, &h, &mi) == 5) rtcSetLocal(y, mo, d, h, mi, m);
+    else m = "use clock set YYYY-MM-DD HH:MM (24-hour, local time), e.g. clock set 2026-12-10 18:45";
+    Serial.println(m);
+  }
   else if (cmd == "demo on" || cmd == "demo off") {
     appSetDemo(cmd == "demo on");
-    Serial.println(settings.demoMode ? "demo mode ON: readings every 2 s, acts after 6 s, cleans any time (2 min apart)"
+    Serial.println(settings.demoMode ? "demo mode ON: readings every 2 s, acts after 6 s, cleans any time (2 min apart), off by itself in 6 h"
                                      : "demo mode OFF: real-site timings");
   }
   else if (cmd == "demo") Serial.printf("demo mode %s\n", settings.demoMode ? "ON" : "OFF");

@@ -16,6 +16,7 @@
 #include "identity.h"
 #include "version.h"
 #include "ota.h"
+#include "rtc.h"
 
 void setup() {
   outputsSafeBoot();
@@ -30,6 +31,7 @@ void setup() {
   outputsAllOff();                 // re-apply the relay level from saved settings
 
   if (!sensors.begin()) Serial.println("[setup] sensor chips missing: type 'scan' to check the I2C bus");
+  rtcBegin();                      // DS3231 time, if fitted, before anything needs the clock
   robotBegin();
   cloudBegin();                    // may hold up to 3 min in the Wi-Fi setup hotspot on first boot
   linkBegin();
@@ -40,6 +42,7 @@ void setup() {
 
 void loop() {
   consolePoll();
+  rtcTick();
   appLoop();
   otaTick();
   watchdogFeed();

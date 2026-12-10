@@ -61,7 +61,7 @@ does not re-baseline the dust and twin-cell references, because the glass is not
 
 | Step | Command | Expect |
 |---|---|---|
-| 3. I²C | `scan` | 0x40 and 0x48 |
+| 3. I²C | `scan` | 0x40 and 0x48 (and 0x68 + 0x57 if the clock module is fitted) |
 | 4. Panel on 20 Ω load | `status`, then `cal current 0.87` with the multimeter's reading | volts and amps match the meter |
 | 5. Cells, probes, dust | `status` while covering a cell / warming a probe / adding talc | the numbers move; `probe swap` if panel and air are swapped |
 | — Relay polarity | `relay on` / `relay off` | a click on `on`. If it clicks on `off`, run `relaylow 0` |
@@ -90,10 +90,42 @@ after 6 s instead of 10 minutes, dust starts a clean straight away (at most ever
 instead of waiting for dawn or dusk, and sunlight is judged on the clean cell alone (100 W/m²
 is enough), so a lamp indoors works with no internet and no clock. Uploads still go out once
 every 10 s. `demo off` puts the real-site rules back. Both settings are kept in flash.
+Demo mode switches itself off after 6 hours (`DEMO_MAX_MS`), so a dock left in demo mode
+by mistake goes back to the real-site rules on its own; `status` shows the time left.
 
 `order dry` (default): brush out and back, then spray out and back only if the dust sensor
 still sees dust. `order spray`: spray out and back first, then brush out and back, every run.
 Passes with the pump on run slower (`DRIVE_DUTY_WET`).
+
+## Clock: why the dock never cleans at night
+
+The dock works out where the sun is from the time of day. It only judges dust with the sun at
+least 5° up and the clean cell seeing at least 300 W/m², and it only starts a clean by itself
+in the dawn/dusk window. So at night every reading is "low light" and nothing is cleaned.
+
+The time comes from:
+
+1. **The internet (NTP)**, whenever Wi-Fi is up. Re-checked every hour.
+2. **A DS3231 clock module (optional, about ₹150)** on the same I²C wires as the INA226 and
+   ADS1115: VCC → 3.3 V, GND → GND, SDA → GPIO 21, SCL → GPIO 22. No code library needed.
+   It keeps time through power cuts on its coin cell and is set from the internet whenever
+   Wi-Fi is up. It is what lets a dock with no internet still clean at dawn and dusk.
+3. **By hand**: `clock set 2026-12-10 18:45` (local time, 24-hour), for a site that never goes
+   online. Without a DS3231 this is lost at the next power cut.
+
+With no clock at all, the dock judges sunlight on the cells alone and **never cleans by
+itself**; a clean from the control box, the website or the console still works.
+
+`clock` shows the time, where it came from and the module's state. The dock also checks the
+clock against the cells: if the clock says the sun is below the horizon while the clean cell
+sees at least 200 W/m² for 5 readings in a row, the clock is wrong (or `SITE_LAT`, `SITE_LON`
+or `TZ_INFO` in `config.h` are). It then stops using the clock for cleaning, sends a `clock`
+event, and says so in `status` until the time is set again or the clock and the daylight agree
+for 5 readings.
+
+Most DS3231 boards sold in India are the "ZS-042" with an AT24C32 memory (it shows up as 0x57
+in `scan`). That board tries to charge its coin cell: fit a rechargeable LIR2032, or remove
+the 200 Ω resistor (or the diode) next to the cell holder before using a plain CR2032.
 
 ## How the dock decides (see `dock/lib/nexify_core/diagnosis.cpp`)
 
@@ -123,7 +155,8 @@ came back. If it didn't, the cause was not dust and a `recovery` event says so.
 
 ## Tests without a board
 
-The decision engine, panel model, sun position and I–V analysis are plain C++:
+The decision engine, panel model, sun position, I–V analysis, clock-chip date maths and the
+clock-vs-daylight check are plain C++:
 
 ```
 cd firmware/dock

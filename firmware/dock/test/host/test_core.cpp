@@ -7,6 +7,8 @@
 #include "solar.h"
 #include "iv_analysis.h"
 #include "diagnosis.h"
+#include "rtc_codec.h"
+#include "clock_check.h"
 
 static int fails = 0;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -195,8 +197,67 @@ static void testDiagnosis() {
   CHECK(r.verdict == NX_V_LOW_LIGHT, "night %d", r.verdict);
 }
 
+static void testRtc() {
+  // Known instants: 2026-12-10 08:30:15 UTC, a leap day, a year end, the last DS3231 year.
+  const uint32_t cases[] = {1796891415UL, 1709164800UL + 3661, 1735689599UL, 4102444799UL - 86400UL * 366};
+  for (uint32_t t : cases) {
+    uint8_t r[7]; uint32_t back = 0;
+    rtcEncode(t, r);
+    CHECK(rtcDecode(r, back) && back == t, "rtc round trip %u -> %u", (unsigned)t, (unsigned)back);
+  }
+  uint8_t r[7]; rtcEncode(1796891415UL, r);   // Thursday 10 Dec 2026, 08:30:15
+  CHECK(r[0] == 0x15 && r[1] == 0x30 && r[2] == 0x08 && r[4] == 0x10 && r[5] == 0x12 && r[6] == 0x26 && r[3] == 4,
+        "rtc registers %02x %02x %02x %u %02x %02x %02x", r[0], r[1], r[2], r[3], r[4], r[5], r[6]);
+  // 12-hour mode, 2:05:00 PM on 1 Jan 2025
+  const uint8_t pm[7] = {0x00, 0x05, 0x40 | 0x20 | 0x02, 3, 0x01, 0x01, 0x25};
+  uint32_t t = 0;
+  CHECK(rtcDecode(pm, t) && t == 1735740300UL, "12-hour PM %u", (unsigned)t);
+  // A chip that was never set (reads 2000-01-01) or holds nonsense is rejected.
+  const uint8_t unset[7] = {0, 0, 0, 1, 0x01, 0x01, 0x00};
+  const uint8_t feb30[7] = {0, 0, 0, 1, 0x30, 0x02, 0x26};
+  CHECK(!rtcDecode(unset, t) && !rtcDecode(feb30, t), "bad times rejected");
+  // Every day for 75 years: civil ⇄ days agree
+  bool ok = true;
+  for (int32_t z = daysFromCivil(2024, 1, 1); z < daysFromCivil(2099, 12, 31); z++) {
+    int32_t y; uint32_t m, d; civilFromDays(z, y, m, d);
+    if (daysFromCivil(y, m, d) != z) { ok = false; break; }
+  }
+  CHECK(ok, "civil date round trip");
+}
+
+static void testClockCheck() {
+  ClockCheck c;
+  for (int k = 0; k < 20; k++) c.update(-30, 0);            // real night, dark
+  CHECK(!c.suspect(), "dark night is fine");
+  for (int k = 0; k < 20; k++) c.update(40, 800);           // real day, bright
+  CHECK(!c.suspect(), "bright day is fine");
+  for (int k = 0; k < 20; k++) c.update(3, 120);            // dusk
+  CHECK(!c.suspect(), "dusk is fine");
+  for (int k = 0; k < 4; k++) c.update(-40, 900);           // clock says night, cells see the sun
+  CHECK(!c.suspect(), "four bright-night readings are not enough");
+  c.update(-40, 900);
+  CHECK(c.suspect(), "five in a row: clock is wrong");
+  for (int k = 0; k < 10; k++) c.update(-40, 0);            // dark again: still not trusted
+  CHECK(c.suspect(), "stays suspect at night");
+  for (int k = 0; k < 4; k++) c.update(30, 700);
+  CHECK(c.suspect(), "needs five good readings to trust it again");
+  c.update(30, 700);
+  CHECK(!c.suspect(), "clock and cells agree again");
+  // A cloud between two bright readings starts the count again.
+  for (int k = 0; k < 4; k++) c.update(-40, 900);
+  c.update(-40, 50);
+  for (int k = 0; k < 4; k++) c.update(-40, 900);
+  CHECK(!c.suspect(), "count restarts after a dim reading");
+  c.update(-40, 900);
+  CHECK(c.suspect(), "then trips");
+  c.reset();
+  CHECK(!c.suspect(), "reset after the clock is set");
+  c.update(NAN, 900); c.update(-40, NAN);
+  CHECK(!c.suspect(), "NaN ignored");
+}
+
 int main() {
-  testModel(); testSolar(); testIv(); testDiagnosis();
+  testModel(); testSolar(); testIv(); testDiagnosis(); testRtc(); testClockCheck();
   printf(fails ? "%d FAILED\n" : "all host tests passed\n", fails);
   return fails ? 1 : 0;
 }
