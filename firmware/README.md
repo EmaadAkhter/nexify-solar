@@ -5,7 +5,7 @@ Two ESP32-WROOM-32 boards, built with PlatformIO (Arduino framework).
 | Folder | Board | Does |
 |---|---|---|
 | `dock/` | ESP32 #1, in the IP65 dock box | Reads the panel and sensors, runs the I–V sweep, decides the cause of lost output, drives the cleaning robot and pump, uploads to the cloud |
-| `controlbox/` | ESP32 #2, indoors, 2.8" touch TFT | Shows the verdict and action, Clean now / Mode buttons |
+| `controlbox/` | ESP32 #2, indoors, 2.8" ILI9341 TFT | Shows the verdict and action, Clean now / Screen buttons (touch optional) |
 | `common/` | both | The ESP-NOW radio messages (`nexify_link.h`) and the shared crypto (`nexify_crypto.h`) |
 
 Pins follow *Team Nexify: wiring and circuit diagrams* (9 Dec 2026). They all live in
@@ -21,7 +21,8 @@ Pins follow *Team Nexify: wiring and circuit diagrams* (9 Dec 2026). They all li
 3. Open `firmware/dock` in PlatformIO → Build → Upload. **Unplug the LM2596 5 V wire from VIN while the
    USB cable is in.**
 4. Open the serial monitor (115200) and type `help`.
-5. Same for `firmware/controlbox`. Hold the Mode button while powering on to calibrate touch.
+5. Same for `firmware/controlbox`. Its two buttons drive the screen; the touch pins are not wired
+   (see `docs/hardware/Team_Nexify_Control_Board_Guide.pdf`).
 
 On first boot the dock opens a Wi-Fi hotspot **Nexify-Dock** (password in `secrets.h`, default
 `nexify2026`). Join it from a phone and pick the home network. After 3 minutes it carries on offline.

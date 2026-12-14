@@ -49,8 +49,8 @@ export default function Product() {
               </li>
               <li className={`cell ${s.part}`}>
                 <h3>Control box and console</h3>
-                <p>A touch screen indoors with the verdict, the action and a Clean now button. The web console adds the history, the I–V curves and the fleet view.</p>
-                <dl><dt>Screen</dt><dd>2.8&Prime; touch (prototype)</dd><dt>Link</dt><dd>Direct radio, no router needed</dd></dl>
+                <p>A screen indoors with the verdict, the action and a Clean now button. The web console adds the history, the I–V curves and the fleet view.</p>
+                <dl><dt>Screen</dt><dd>2.8&Prime; display, two buttons (prototype)</dd><dt>Link</dt><dd>Direct radio, no router needed</dd></dl>
               </li>
             </ol>
           </div>

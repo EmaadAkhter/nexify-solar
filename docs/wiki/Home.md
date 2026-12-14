@@ -16,7 +16,7 @@ A retrofit kit for rooftop solar with three parts:
    optical dust sensor, and sky data. Every 15 minutes it also traces the panel's I-V curve.
 2. **A cleaning robot on rails.** It brushes the panel dry first and sprays only if dust sticks.
    It cleans at dawn or dusk and parks in the dock.
-3. **An indoor control box.** A touch screen that shows the verdict (dust, shade, wiring fault
+3. **An indoor control box.** A screen with two buttons that shows the verdict (dust, shade, wiring fault
    or cloud) and what to do, with **Clean now** and **Stop** buttons.
 
 A **web console** shows a whole fleet of sites live, sends alerts (email, SMS, WhatsApp) and

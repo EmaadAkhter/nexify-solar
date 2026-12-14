@@ -7,7 +7,7 @@
 static volatile bool relayOnCap = false;
 static volatile bool pumpOn = false;
 static volatile int driveDuty = 0;
-static const uint32_t PWM_FREQ = 20000;   // 20 kHz: above hearing, fine for HG7881/L298N
+static const uint32_t PWM_FREQ = 20000;   // 20 kHz: above hearing, fine for the L9110S (HG7881) and L298N
 static const uint8_t PWM_BITS = 8;
 
 static void writeRelay(bool on) {

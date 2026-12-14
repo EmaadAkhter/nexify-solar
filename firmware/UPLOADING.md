@@ -117,11 +117,14 @@ and `--port COM5` to the monitor.
 
 1. Open **`firmware/controlbox`** with File → Open Folder, the same way as the dock.
 2. Press **Upload**, exactly as in step 4.5. The control box needs no secrets file.
-3. **Touch calibration (first time):** hold the **Mode** button (GPIO 33) while you plug the
-   board in or press EN, then tap the corners the screen shows.
+3. **Buttons:** wired as in `docs/hardware/Team_Nexify_Control_Board_Guide.pdf`. Button 1
+   **Clean now** (GPIO 32) does whatever the left on-screen button says (Clean now, Start,
+   Stop, Pair, Add to web, Close). Button 2 **Screen** (GPIO 33) goes to the next screen or
+   cancels. The touch pins are not wired on this board, so there is no touch calibration.
+   The serial monitor shows `=== Nexify control box 0.3.0 ===` at power-up.
 4. **Pair it with the dock:** power the dock on. It accepts a new box for 3 minutes, or type
-   `pair box` in the dock's serial monitor. On the box, press **Next** until you reach
-   **Setup**, then **Pair**. The box shows a 4-digit check code, and the dock's serial monitor
+   `pair box` in the dock's serial monitor. On the box, press **Screen** until you reach
+   **Setup**, then **Clean now** for **Pair**. The box shows a 4-digit check code, and the dock's serial monitor
    and the web console show the same digits. If they differ, unpair and try again.
 5. **Add the dock to the web console:** on the box, go to **Setup → Add to web**. It shows a
    claim code and a QR code. Scan it, or go to https://nexify-solar.vercel.app → Console →

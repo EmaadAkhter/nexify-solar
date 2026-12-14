@@ -6,7 +6,7 @@ Both boards are **ESP32-WROOM-32 DevKits** programmed with PlatformIO (Arduino f
 | Folder | Board | What it does |
 |---|---|---|
 | [firmware/dock](https://github.com/EmaadAkhter/nexify-solar/tree/main/firmware/dock) | ESP32 #1 | Sensors, I-V tracer, decision engine, robot, Wi-Fi uploads, OTA, MQTT, clock |
-| [firmware/controlbox](https://github.com/EmaadAkhter/nexify-solar/tree/main/firmware/controlbox) | ESP32 #2 | Indoor touch screen: verdict, Clean now, Stop, pairing, claim QR |
+| [firmware/controlbox](https://github.com/EmaadAkhter/nexify-solar/tree/main/firmware/controlbox) | ESP32 #2 | Indoor screen with two buttons: verdict, Clean now, Stop, pairing, claim QR |
 | [firmware/common](https://github.com/EmaadAkhter/nexify-solar/tree/main/firmware/common) | both | Radio messages and crypto (X25519 pairing, HMAC signing) |
 | [firmware/arduino-sketches](https://github.com/EmaadAkhter/nexify-solar/tree/main/firmware/arduino-sketches) | — | The team's original standalone Arduino IDE sketches, for comparison |
 

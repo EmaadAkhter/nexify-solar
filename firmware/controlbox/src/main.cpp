@@ -1,15 +1,18 @@
 // Team Nexify — indoor control box (ESP32 #2, ESP32-WROOM-32)
-// 2.8" ILI9341 touch screen + two buttons. Talks to the dock over ESP-NOW;
-// needs no Wi-Fi network of its own.
+// 2.8" ILI9341 screen + two buttons, wired as in the Control Board Guide.
+// Talks to the dock over ESP-NOW; needs no Wi-Fi network of its own.
 //
-// Hold the Mode button while powering up to re-run touch calibration.
+// Button 1 (G32) "Clean now": the left on-screen action (Clean now, Start, Stop, Pair...).
+// Button 2 (G33) "Screen": next screen, or cancel/close.
+// Touch is optional (see platformio.ini). With it built in, hold Screen while
+// powering up to re-run touch calibration.
 #include <Arduino.h>
 #include <time.h>
 #include "radio.h"
 #include "ui.h"
 
 #define PIN_BTN_CLEAN 32     // Button 1 "Clean now" → GND, INPUT_PULLUP
-#define PIN_BTN_MODE  33     // Button 2 "Mode/screen" → GND, INPUT_PULLUP
+#define PIN_BTN_MODE  33     // Button 2 "Screen" → GND, INPUT_PULLUP
 
 struct Button {
   uint8_t pin; bool last = true; uint32_t changedAt = 0;
@@ -34,7 +37,7 @@ void setup() {
   tzset();
   delay(50);
   bool recal = digitalRead(PIN_BTN_MODE) == LOW;
-  Serial.println("\n=== Nexify control box 0.2.0 ===");
+  Serial.println("\n=== Nexify control box 0.3.0 ===");
   uiBegin(recal);
   radioBegin();
 }

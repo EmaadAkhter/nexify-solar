@@ -24,7 +24,9 @@ static char toast[48] = "";
 static uint32_t toastUntil = 0;
 static uint32_t lastDraw = 0;
 static bool dirty = true;
+#ifdef TOUCH_CS
 static uint32_t lastTouch = 0;
+#endif
 // Claim code for the web console (Setup → Add to web)
 static NxClaimPacket claimPkt;
 static bool claimOpen = false;
@@ -142,8 +144,8 @@ static void drawSetup() {
     } else {
       snprintf(b, sizeof(b), "Found %s", bc.deviceId);
       g->setTextColor(C_INK); g->drawString(b, 14, y); y += 22;
-      y = wrap(bc.pairOpen ? "Pairing is open. Tap Pair." :
-                             "Pairing is closed. Switch the dock off and on, then tap Pair within 3 minutes.",
+      y = wrap(bc.pairOpen ? "Pairing is open. Press Pair (button 1)." :
+                             "Pairing is closed. Switch the dock off and on, then press Pair within 3 minutes.",
                14, y, W - 28, bc.pairOpen ? C_OK : C_SUN);
     }
     if (ps == PAIR_HELLO || ps == PAIR_CONFIRM) wrap("Agreeing on a secret key with the dock...", 14, y + 8, W - 28, C_SUN);
@@ -347,7 +349,8 @@ static void drawConfirm() {
   g->drawString("Start cleaning now?", W / 2, 62);
   g->setTextFont(2); g->setTextColor(C_MUTED);
   g->drawString("Dry brush first, mist only if dust sticks.", W / 2, 98);
-  g->drawString("Press Clean again, or tap Start.", W / 2, 118);
+  g->drawString("Press Clean now again to start.", W / 2, 118);
+  g->drawString("Press Screen to cancel.", W / 2, 138);
 }
 
 static void render() {
@@ -377,8 +380,8 @@ static void render() {
     button(166, 140, "Next", false);
   } else if (confirmOpen) {
     drawConfirm();
-    button(14, 140, "Cancel", false);
-    button(166, 140, "Start", true);
+    button(14, 140, "Start", true);     // under Button 1 "Clean now"
+    button(166, 140, "Cancel", false);  // under Button 2 "Screen"
   } else {
     bool cleaning = s.robotState != NX_R_DOCKED && s.robotState != NX_R_FAULT;
     button(14, 140, cleaning ? "Stop" : "Clean now", !cleaning);
@@ -434,6 +437,7 @@ void uiModeButton() {
   dirty = true;
 }
 
+#ifdef TOUCH_CS
 static void touchCalibrate(bool force) {
   Preferences p;
   uint16_t cal[5];
@@ -453,13 +457,18 @@ static void touchCalibrate(bool force) {
   }
   p.end();
 }
+#endif
 
 void uiBegin(bool forceTouchCal) {
   tft.init();
   tft.setRotation(1);           // landscape 320 × 240
   palette();
   tft.fillScreen(C_BG);
+#ifdef TOUCH_CS
   touchCalibrate(forceTouchCal);
+#else
+  (void)forceTouchCal;           // no touch chip wired: the two buttons drive the UI
+#endif
   spr.setColorDepth(8);
   useSprite = spr.createSprite(W, H) != nullptr;
   g = useSprite ? (TFT_eSPI *)&spr : &tft;
@@ -467,24 +476,25 @@ void uiBegin(bool forceTouchCal) {
   dirty = true;
 }
 
+#ifdef TOUCH_CS
 static bool inRect(uint16_t x, uint16_t y, int rx, int ry, int rw, int rh) {
   return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
 }
+#endif
 
 void uiTick() {
   uint32_t now = millis();
+#ifdef TOUCH_CS
+  // The on-screen buttons sit above the physical ones: a tap does what the press does.
   uint16_t tx, ty;
   if (now - lastTouch > 250 && tft.getTouch(&tx, &ty)) {
     lastTouch = now;
-    if (inRect(tx, ty, 14, BTN_Y, 140, BTN_H)) {
-      if (confirmOpen) confirmOpen = false; else uiCleanButton();   // also Pair / Add to web / Close
-    } else if (inRect(tx, ty, 166, BTN_Y, 140, BTN_H)) {
-      if (confirmOpen) startClean(); else uiNextScreen();
-    } else if (!confirmOpen) {
-      uiNextScreen();
-    }
+    if (inRect(tx, ty, 14, BTN_Y, 140, BTN_H)) uiCleanButton();   // Clean now / Start / Pair / Close
+    else if (inRect(tx, ty, 166, BTN_Y, 140, BTN_H)) uiModeButton();
+    else if (!confirmOpen) uiNextScreen();
     dirty = true;
   }
+#endif
   if (confirmOpen && now - confirmAt > 15000) { confirmOpen = false; dirty = true; }
 
   NxAckPacket a;

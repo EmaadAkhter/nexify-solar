@@ -37,9 +37,10 @@ Command line, from `firmware/dock`: `pio run -t upload`, then `pio device monito
 ## 4. The control box (ESP32 #2)
 
 1. Open **`firmware/controlbox`** and press **Upload**.
-2. **Touch calibration** (first time): hold **Mode** while powering up, then tap the corners.
+2. The box is driven by its two buttons: **Clean now** (G32) does the left on-screen action and
+   **Screen** (G33) moves to the next screen or cancels. The touch pins are not wired.
 3. **Pair:** the dock accepts a new box for 3 minutes after power-up, or after `pair box`. On
-   the box, go to **Setup → Pair**. Check that the 4-digit code on the box matches the dock's.
+   the box, press **Screen** until **Setup**, then **Clean now** for **Pair**. Check that the 4-digit code on the box matches the dock's.
 4. **Add to the web console:** on the box, **Setup → Add to web**. Scan the QR code, or type the
    claim code at https://nexify-solar.vercel.app → Console → Add device.
 
