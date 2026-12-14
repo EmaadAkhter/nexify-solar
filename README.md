@@ -37,7 +37,7 @@ A retrofit kit with three parts:
    traces the panel's full curve.
 2. **A cleaning robot on rails.** A brush carriage that brushes the panel dry first and sprays
    only if dust sticks. It cleans at dawn or dusk and parks in the dock.
-3. **An indoor control box.** A touch screen that shows the verdict ("dust", "shade",
+3. **An indoor control box.** A screen with two buttons that shows the verdict ("dust", "shade",
    "wiring fault", "cloud") and what to do about it, with Clean now and Stop buttons.
 
 A **web console** shows a whole fleet of sites live. It also handles alerts (email, SMS,
@@ -86,7 +86,7 @@ DS18B20, I-V     │  robot (rails, brush, pump)     │  or MQTT/mTLS   │   �
 | Part | Built with |
 |---|---|
 | Dock firmware | ESP32-WROOM-32, PlatformIO (Arduino), FreeRTOS robot task, HMAC-signed uploads, offline queue on LittleFS, OTA with automatic rollback, MQTT over TLS with per-dock certificates |
-| Control box firmware | ESP32 + 2.8" ILI9341 touch TFT, ESP-NOW paired with X25519 and every command signed |
+| Control box firmware | ESP32 + 2.8" ILI9341 TFT and two buttons, ESP-NOW paired with X25519 and every command signed |
 | Backend | Rust (axum, sqlx, async-nats), CockroachDB, NATS JetStream, Resend (email), Twilio (SMS, WhatsApp) |
 | Web | Next.js 16, React 19, three.js (the 3D model from the team's Fusion 360 CAD), d3 |
 | Hosting | Render (API), Vercel (website and console), CockroachDB Cloud |
@@ -99,7 +99,7 @@ DS18B20, I-V     │  robot (rails, brush, pump)     │  or MQTT/mTLS   │   �
 nexify-solar/
 ├── firmware/            ESP32 firmware (PlatformIO)
 │   ├── dock/            ESP32 #1: sensors, I-V tracer, decision engine, robot, cloud, OTA
-│   ├── controlbox/      ESP32 #2: indoor touch screen
+│   ├── controlbox/      ESP32 #2: indoor screen and buttons
 │   ├── common/          radio messages and crypto shared by both boards
 │   ├── arduino-sketches/  the team's original standalone Arduino IDE sketches
 │   └── UPLOADING.md     how to flash the boards, step by step

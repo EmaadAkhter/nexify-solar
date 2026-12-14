@@ -45,7 +45,7 @@ The CAD shows where the product is going. The bench rig the firmware is written 
 
 | | Bench rig (firmware today) | CAD design |
 |---|---|---|
-| Carriage power | Wired from the dock (drag chain), 4 BO motors via HG7881 | Own 12.8 V 6 Ah LiFePO4, charged through dock contact springs |
+| Carriage power | Wired from the dock (drag chain), 4 BO motors via L9110S (HG7881) | Own 12.8 V 6 Ah LiFePO4, charged through dock contact springs |
 | Carriage controller | None: the dock ESP32 drives the motors | Its own ESP32, PCB, 2 motor drivers, status display, LED bar |
 | Water | Pump at the dock, hose to the nozzles | Pump and 0.47 L tank on the carriage, refilled at the dock |
 | Clean reference cell | Kept clean by the robot's passes | Covered by a servo flip lid between readings |
